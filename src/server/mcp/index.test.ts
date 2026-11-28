@@ -133,7 +133,7 @@ describe('MCP endpoint', () => {
     const cases: { name: string; arguments: Record<string, string>; expected: string[] }[] = [
       { name: 'handoff', arguments: { instruction: '테스트만 돌리기' }, expected: ['list_projects', 'create_session', '테스트만 돌리기'] },
       { name: 'delegate', arguments: { scope: 'UI만' }, expected: ['list_projects', 'create_todo', 'use_worktree=false', 'UI만'] },
-      { name: 'remember', arguments: { topic: '포트 함정' }, expected: ['list_projects', '.clitrigger/wiki/', 'frontmatter', '포트 함정'] },
+      { name: 'remember', arguments: { topic: '포트 함정' }, expected: ['list_projects', 'vault_links', '.clitrigger/wiki/', 'frontmatter', '포트 함정'] },
       { name: 'status', arguments: {}, expected: ['list_projects', 'list_todos', 'get_todo_logs'] },
     ];
     for (const { name, arguments: args, expected } of cases) {
@@ -224,6 +224,8 @@ describe('MCP endpoint', () => {
     const merged = await bodyFor({ loop_defaults: { max_rounds: 8 } });
     expect(JSON.parse(merged.loop_defaults)).toEqual({ maxRounds: 8, check: 'npm test' });
     expect(await bodyFor({ loop_defaults: null })).toEqual({ loop_defaults: null });
+    const links = [{ alias: 'kb', path: 'C:/kb' }];
+    expect(await bodyFor({ vault_links: links })).toEqual({ vault_links: links });
     const outOfRange = await client.callTool({ name: 'update_project_settings', arguments: { project_id: 'p1', default_max_turns: 1000 } });
     expect(outOfRange.isError).toBe(true);
     await client.close();

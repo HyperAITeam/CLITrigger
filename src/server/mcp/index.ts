@@ -177,7 +177,7 @@ function buildServer(baseUrl: string): McpServer {
     'update_project_settings',
     {
       description:
-        "프로젝트 실행 설정을 바꿉니다. 준 항목만 바뀌고 나머지는 그대로입니다. 현재 값은 list_projects 결과에 있습니다. default_max_turns는 자동 작업 한 번 실행(루프면 한 라운드)에서 Claude가 쓸 수 있는 최대 턴 수(--max-turns)입니다. loop_defaults는 UI에서 새 작업의 루프를 켤 때 미리 채워지는 기본 루프 규칙으로, 준 필드만 기존 규칙에 합칩니다(max_rounds = 최대 반복 횟수). 문자열 필드는 빈 문자열, max_cost_usd는 0이면 해제되고, loop_defaults=null이면 기본 루프 규칙을 끕니다. 이미 만든 작업과 create_todo의 loop에는 적용되지 않습니다.",
+        "프로젝트 실행 설정을 바꿉니다. 준 항목만 바뀌고 나머지는 그대로입니다. 현재 값은 list_projects 결과에 있습니다. default_max_turns는 자동 작업 한 번 실행(루프면 한 라운드)에서 Claude가 쓸 수 있는 최대 턴 수(--max-turns)입니다. loop_defaults는 UI에서 새 작업의 루프를 켤 때 미리 채워지는 기본 루프 규칙으로, 준 필드만 기존 규칙에 합칩니다(max_rounds = 최대 반복 횟수). 문자열 필드는 빈 문자열, max_cost_usd는 0이면 해제되고, loop_defaults=null이면 기본 루프 규칙을 끕니다. 이미 만든 작업과 create_todo의 loop에는 적용되지 않습니다. vault_links는 문서 탭에 붙이는 외부 문서 폴더 목록 [{ alias, path }]이고 목록 전체를 바꿉니다(기존 연결을 유지하려면 list_projects의 vault_links와 합쳐서 보내고, null이면 모두 해제). path는 있는 폴더의 절대 경로이고, 그 폴더의 문서는 @alias/상대경로로 보입니다.",
       inputSchema: z.object({
         project_id: z.string(),
         default_max_turns: z.number().int().min(5).max(200).optional(),
@@ -194,6 +194,7 @@ function buildServer(baseUrl: string): McpServer {
           stop_when_no_changes: z.boolean().optional(),
           resume: z.boolean().optional(),
         }).nullable().optional(),
+        vault_links: z.array(z.object({ alias: z.string(), path: z.string() })).nullable().optional(),
       }),
     },
     ({ project_id, loop_defaults, use_worktree, auto_commit, npm_auto_install, ...body }) =>
@@ -522,14 +523,14 @@ function buildServer(baseUrl: string): McpServer {
     'remember',
     {
       title: '문서로 남기기',
-      description: '지금 대화에서 얻은 결정·함정·관례를 CLITrigger 프로젝트 문서(.clitrigger/wiki)로 정리합니다.',
+      description: '지금 대화에서 얻은 결정·함정·관례를 CLITrigger 프로젝트 문서(연결한 지식 폴더, 없으면 .clitrigger/wiki)로 정리합니다.',
       argsSchema: z.object({ topic: z.string().optional().describe('남길 주제 (생략 시 대화에서 고름)') }),
     },
     ({ topic }) => userPrompt(`지금 대화에서 앞으로의 작업에도 쓸모 있는 지식을 CLITrigger 프로젝트 문서로 남겨줘. 프로젝트 문서는 이후 자동 작업에 장기 기억으로 주입될 수 있다.
 
 1. ${findProject}
 2. 남길 것을 고른다: 내린 결정과 그 이유, 겪은 함정과 해결법, 이 프로젝트만의 관례. 코드나 git 기록만 봐도 알 수 있는 것, 이번 작업의 진행 상황, 이번에만 해당하는 내용은 뺀다. 남길 게 없으면 그렇다고 말하고 끝낸다.
-3. 문서는 그 프로젝트 path 아래 .clitrigger/wiki/ 폴더에 md 파일로 둔다. 현재 디렉터리가 워크트리여도 프로젝트 path 기준 절대 경로를 쓴다. 그 폴더의 기존 문서를 확인해 같은 주제의 문서가 있으면 그 파일에 합친다. 기존 내용은 지우지 말고 틀린 부분만 고친다. 없으면 새 파일을 만든다. 파일 이름은 주제를 나타내는 짧은 명사구로 하고 기존 파일 이름과 겹치지 않게 한다.
+3. 문서를 둘 폴더를 정한다. 그 프로젝트에 vault_links(문서 탭에 연결한 외부 지식 폴더 [{ alias, path }])가 있으면 그중 주제에 맞는 폴더의 path에 둔다: 이 프로젝트에만 해당하면 프로젝트 전용 폴더, 여러 프로젝트에 통하는 지식이면 공용 폴더, 애매하면 프로젝트 전용 폴더. vault_links가 없으면 그 프로젝트 path 아래 .clitrigger/wiki/ 폴더에 둔다. 현재 디렉터리가 워크트리여도 절대 경로를 쓴다. 문서는 md 파일이다. 그 폴더의 기존 문서를 확인해 같은 주제의 문서가 있으면 그 파일에 합친다. 기존 내용은 지우지 말고 틀린 부분만 고친다. 없으면 새 파일을 만든다. 파일 이름은 주제를 나타내는 짧은 명사구로 하고 기존 파일 이름과 겹치지 않게 한다.
 4. 파일 맨 앞 frontmatter에 tags: [태그, ...]를 적는다. 첫 태그가 문서 그래프의 대표 태그(노드 색·묶음 기준)다. 기존 문서가 쓰는 태그를 먼저 재사용한다. 본문은 짧은 마크다운으로 쓰고 항목마다 이유를 붙인다. 관련된 기존 문서가 있으면 [[파일 이름]]으로 링크한다.
 5. 만들거나 고친 파일 경로를 알려주고 끝낸다.${topic ? `\n\n남길 주제: ${topic}` : ''}`),
   );
