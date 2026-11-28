@@ -4,6 +4,7 @@ import { McpServer, InMemoryTransport, createMcpHandler } from '@modelcontextpro
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { Client } from '@modelcontextprotocol/client';
 import { getSetting } from '../db/app-settings.js';
+import type { VaultFile } from '../services/file-scanner.js';
 import { matchesMcpToken } from '../middleware/auth.js';
 import { TASKS_EXTENSION, clientSupportsTasks, registerTaskHandlers, startTask } from './tasks.js';
 
@@ -59,6 +60,20 @@ async function run(fn: () => Promise<ApiResult>) {
       isError: true,
     };
   }
+}
+
+// ponytail: fixed caps keep one tool result inside an agent's context; raise them or add paging if they bite.
+const MAX_DIFF_CHARS = 60_000;
+const MAX_VAULT_LIST = 500;
+
+/** Vault scans carry previews and links agents don't need; a big project lists thousands of files. */
+function slimVaultFiles(data: unknown, prefix: string) {
+  const files = ((data as { files?: VaultFile[] } | null)?.files ?? [])
+    .filter((f) => f.relativePath.startsWith(prefix))
+    .map((f) => ({ path: f.relativePath, title: f.title, tags: f.tags, kind: f.kind, mtime: f.mtime }));
+  return files.length > MAX_VAULT_LIST
+    ? { files: files.slice(0, MAX_VAULT_LIST), total: files.length, truncated: true }
+    : { files, total: files.length };
 }
 
 function buildServer(baseUrl: string): McpServer {
@@ -235,6 +250,104 @@ function buildServer(baseUrl: string): McpServer {
     ({ todo_id }) => run(() => callApi(baseUrl, token, 'GET', `/api/todos/${todo_id}/logs`)),
   );
 
+  server.registerTool(
+    'get_todo_result',
+    {
+      description: '할일 실행 결과 요약을 반환합니다: 소요 시간, 커밋 목록, 바뀐 파일과 추가·삭제 줄 수. 전체 diff가 필요하면 get_todo_diff를 쓰세요.',
+      inputSchema: z.object({ todo_id: z.string() }),
+    },
+    ({ todo_id }) => run(() => callApi(baseUrl, token, 'GET', `/api/todos/${todo_id}/result`)),
+  );
+
+  server.registerTool(
+    'get_todo_diff',
+    {
+      description: `할일이 기본 브랜치 대비 바꾼 전체 diff와 통계를 반환합니다. worktree가 정리된 작업은 볼 수 없습니다. diff가 ${MAX_DIFF_CHARS}자를 넘으면 잘리고 truncated=true가 붙습니다.`,
+      inputSchema: z.object({ todo_id: z.string() }),
+    },
+    ({ todo_id }) => run(async () => {
+      const r = await callApi(baseUrl, token, 'GET', `/api/todos/${todo_id}/diff`);
+      const data = r.data as { diff?: string } | null;
+      if (r.ok && typeof data?.diff === 'string' && data.diff.length > MAX_DIFF_CHARS) {
+        return { ...r, data: { ...data, diff: data.diff.slice(0, MAX_DIFF_CHARS), truncated: true } };
+      }
+      return r;
+    }),
+  );
+
+  server.registerTool(
+    'retry_todo',
+    {
+      description: '끝난(완료·실패·중지) 할일을 처음부터 다시 실행합니다. 기존 worktree와 로그를 지우고 새로 시작합니다. 실행 중이면 먼저 stop_todo, 한 번도 실행하지 않았으면 start_todo를 쓰세요.',
+      inputSchema: z.object({ todo_id: z.string() }),
+    },
+    ({ todo_id }) => run(() => callApi(baseUrl, token, 'POST', `/api/todos/${todo_id}/retry`, {})),
+  );
+
+  server.registerTool(
+    'continue_todo',
+    {
+      description: '완료된 할일을 같은 worktree에서 이어서 실행합니다. prompt는 후속 지시입니다(예: "테스트 실패 고쳐줘"). 비용·토큰은 이전 라운드에 누적됩니다.',
+      inputSchema: z.object({ todo_id: z.string(), prompt: z.string().min(2) }),
+    },
+    ({ todo_id, prompt }) => run(() => callApi(baseUrl, token, 'POST', `/api/todos/${todo_id}/continue`, { prompt })),
+  );
+
+  server.registerTool(
+    'update_todo',
+    {
+      description: '할일의 제목·설명·우선순위·최대 턴 수·worktree 사용 여부를 고칩니다. 준 항목만 바뀝니다. 이미 실행 중인 작업에는 다음 실행부터 적용됩니다.',
+      inputSchema: z.object({
+        todo_id: z.string(),
+        title: z.string().optional(),
+        description: z.string().optional(),
+        priority: z.number().optional(),
+        max_turns: z.number().int().min(5).max(200).optional(),
+        use_worktree: z.boolean().optional(),
+      }),
+    },
+    ({ todo_id, use_worktree, ...body }) =>
+      run(() => callApi(baseUrl, token, 'PUT', `/api/todos/${todo_id}`, {
+        ...body,
+        ...(use_worktree !== undefined ? { use_worktree: use_worktree ? 1 : 0 } : {}),
+      })),
+  );
+
+  server.registerTool(
+    'delete_todo',
+    {
+      description: '할일을 삭제합니다. 실행 중이면 먼저 stop_todo로 멈추세요. 되돌릴 수 없습니다.',
+      inputSchema: z.object({ todo_id: z.string() }),
+    },
+    ({ todo_id }) => run(() => callApi(baseUrl, token, 'DELETE', `/api/todos/${todo_id}`)),
+  );
+
+  server.registerTool(
+    'schedule_todo_on_reset',
+    {
+      description: 'CLI 사용량 한도가 풀리는 시각(get_usage의 resetsAt)에 한 번 실행되는 루틴을 만듭니다. 할일의 프로젝트와 CLI를 따르고 prompt가 실행 내용입니다. 한도 초기화 시각을 아직 모르면(작업을 한 번도 안 돌렸으면) 실패합니다.',
+      inputSchema: z.object({ todo_id: z.string(), prompt: z.string().min(2) }),
+    },
+    ({ todo_id, prompt }) => run(() => callApi(baseUrl, token, 'POST', `/api/todos/${todo_id}/schedule-on-reset`, { prompt })),
+  );
+
+  server.registerTool(
+    'get_review_queue',
+    {
+      description: '모든 프로젝트에서 최근 끝난 할일(기본: 완료·실패·중지, 지난 24시간)을 검토 대기열로 반환합니다. 사용자가 UI에서 확인 처리한 항목은 빠집니다. hours는 최대 720(30일).',
+      inputSchema: z.object({
+        hours: z.number().int().min(1).max(720).optional(),
+        statuses: z.array(z.enum(['completed', 'failed', 'stopped', 'merged'])).optional(),
+      }),
+    },
+    ({ hours, statuses }) => {
+      const qs = new URLSearchParams();
+      if (hours) qs.set('hours', String(hours));
+      if (statuses?.length) qs.set('statuses', statuses.join(','));
+      return run(() => callApi(baseUrl, token, 'GET', `/api/review/queue?${qs}`));
+    },
+  );
+
   // ── Planner ──────────────────────────────────────────────────────────────
   server.registerTool(
     'create_planner_item',
@@ -260,6 +373,46 @@ function buildServer(baseUrl: string): McpServer {
       inputSchema: z.object({ item_id: z.string() }),
     },
     ({ item_id }) => run(() => callApi(baseUrl, token, 'DELETE', `/api/planner/${item_id}`)),
+  );
+
+  server.registerTool(
+    'list_planner_items',
+    {
+      description: '프로젝트 플래너의 항목 목록을 반환합니다.',
+      inputSchema: z.object({ project_id: z.string() }),
+    },
+    ({ project_id }) => run(() => callApi(baseUrl, token, 'GET', `/api/projects/${project_id}/planner`)),
+  );
+
+  server.registerTool(
+    'update_planner_item',
+    {
+      description: '플래너 항목을 고칩니다. 준 항목만 바뀝니다. status는 pending(대기)·in_progress(진행 중)·done(완료)입니다. tags는 목록 전체를 바꿉니다.',
+      inputSchema: z.object({
+        item_id: z.string(),
+        title: z.string().optional(),
+        description: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        due_date: z.string().nullable().optional(),
+        end_date: z.string().nullable().optional(),
+        status: z.enum(['pending', 'in_progress', 'done']).optional(),
+        priority: z.number().optional(),
+      }),
+    },
+    ({ item_id, ...body }) => run(() => callApi(baseUrl, token, 'PUT', `/api/planner/${item_id}`, body)),
+  );
+
+  server.registerTool(
+    'convert_planner_to_todo',
+    {
+      description: '플래너 항목을 자동 작업(할일)으로 바꿉니다. 만들기만 하고 시작하지 않습니다. cli_tool을 생략하면 프로젝트 기본 CLI입니다.',
+      inputSchema: z.object({
+        item_id: z.string(),
+        cli_tool: z.enum(['claude', 'codex', 'antigravity']).optional(),
+        max_turns: z.number().int().min(5).max(200).optional(),
+      }),
+    },
+    ({ item_id, ...body }) => run(() => callApi(baseUrl, token, 'POST', `/api/planner/${item_id}/convert-to-todo`, body)),
   );
 
   // ── Schedules ────────────────────────────────────────────────────────────
@@ -291,7 +444,64 @@ function buildServer(baseUrl: string): McpServer {
     ({ schedule_id }) => run(() => callApi(baseUrl, token, 'DELETE', `/api/schedules/${schedule_id}`)),
   );
 
+  server.registerTool(
+    'list_schedules',
+    {
+      description: '프로젝트의 루틴(예약·반복 실행) 목록을 반환합니다.',
+      inputSchema: z.object({ project_id: z.string() }),
+    },
+    ({ project_id }) => run(() => callApi(baseUrl, token, 'GET', `/api/projects/${project_id}/schedules`)),
+  );
+
+  server.registerTool(
+    'set_schedule_active',
+    {
+      description: '루틴을 켜거나(active=true) 일시정지합니다(active=false).',
+      inputSchema: z.object({ schedule_id: z.string(), active: z.boolean() }),
+    },
+    ({ schedule_id, active }) =>
+      run(() => callApi(baseUrl, token, 'POST', `/api/schedules/${schedule_id}/${active ? 'activate' : 'pause'}`, {})),
+  );
+
+  server.registerTool(
+    'trigger_schedule',
+    {
+      description: '루틴을 예약 시각과 상관없이 지금 한 번 실행합니다.',
+      inputSchema: z.object({ schedule_id: z.string() }),
+    },
+    ({ schedule_id }) => run(() => callApi(baseUrl, token, 'POST', `/api/schedules/${schedule_id}/trigger`, {})),
+  );
+
+  server.registerTool(
+    'get_schedule_runs',
+    {
+      description: '루틴의 최근 실행 기록을 반환합니다(기본 50개).',
+      inputSchema: z.object({ schedule_id: z.string(), limit: z.number().int().min(1).max(200).optional() }),
+    },
+    ({ schedule_id, limit }) =>
+      run(() => callApi(baseUrl, token, 'GET', `/api/schedules/${schedule_id}/runs${limit ? `?limit=${limit}` : ''}`)),
+  );
+
   // ── Sessions ─────────────────────────────────────────────────────────────
+  server.registerTool(
+    'list_sessions',
+    {
+      description: '프로젝트의 인터랙티브 세션 목록을 반환합니다. agent_state는 그 세션 CLI의 현재 상태(작업 중·입력 대기 등)입니다.',
+      inputSchema: z.object({ project_id: z.string() }),
+    },
+    ({ project_id }) => run(() => callApi(baseUrl, token, 'GET', `/api/projects/${project_id}/sessions`)),
+  );
+
+  server.registerTool(
+    'get_session_diff',
+    {
+      description: '세션이 시작한 뒤(또는 스냅샷 from 이후) 작업 폴더에서 바뀐 파일 목록을 반환합니다.',
+      inputSchema: z.object({ session_id: z.string(), from: z.string().optional() }),
+    },
+    ({ session_id, from }) =>
+      run(() => callApi(baseUrl, token, 'GET', `/api/sessions/${session_id}/diff${from ? `?from=${encodeURIComponent(from)}` : ''}`)),
+  );
+
   server.registerTool(
     'create_session',
     {
@@ -459,6 +669,90 @@ function buildServer(baseUrl: string): McpServer {
     },
   );
 
+  // ── Discussions (multi-agent debate) ─────────────────────────────────────
+  // ponytail: auto_implement is left out — implementing a debate's outcome is the user's call in the UI.
+  server.registerTool(
+    'list_discussion_agents',
+    {
+      description: '프로젝트에 등록된 토론 에이전트(역할·CLI가 정해진 참가자) 목록을 반환합니다. create_discussion의 agent_ids로 씁니다.',
+      inputSchema: z.object({ project_id: z.string() }),
+    },
+    ({ project_id }) => run(() => callApi(baseUrl, token, 'GET', `/api/projects/${project_id}/agents`)),
+  );
+
+  server.registerTool(
+    'create_discussion',
+    {
+      description: '여러 에이전트가 주제를 두고 번갈아 의견을 내는 토론을 만듭니다. 만들기만 하고 시작은 start_discussion으로 합니다. agent_ids는 2명 이상(list_discussion_agents), max_rounds는 기본 3입니다.',
+      inputSchema: z.object({
+        project_id: z.string(),
+        title: z.string(),
+        description: z.string(),
+        agent_ids: z.array(z.string()).min(2),
+        max_rounds: z.number().int().min(1).max(20).optional(),
+      }),
+    },
+    ({ project_id, ...body }) => run(() => callApi(baseUrl, token, 'POST', `/api/projects/${project_id}/discussions`, body)),
+  );
+
+  server.registerTool(
+    'start_discussion',
+    {
+      description: '토론을 시작합니다. 진행 상황은 get_discussion으로 봅니다.',
+      inputSchema: z.object({ discussion_id: z.string() }),
+    },
+    ({ discussion_id }) => run(() => callApi(baseUrl, token, 'POST', `/api/discussions/${discussion_id}/start`, {})),
+  );
+
+  server.registerTool(
+    'get_discussion',
+    {
+      description: '토론의 상태와 지금까지의 발언을 반환합니다: { discussion, messages }.',
+      inputSchema: z.object({ discussion_id: z.string() }),
+    },
+    ({ discussion_id }) => run(async () => {
+      const discussion = await callApi(baseUrl, token, 'GET', `/api/discussions/${discussion_id}`);
+      if (!discussion.ok) return discussion;
+      const messages = await callApi(baseUrl, token, 'GET', `/api/discussions/${discussion_id}/messages`);
+      if (!messages.ok) return messages;
+      return { ...discussion, data: { discussion: discussion.data, messages: messages.data } };
+    }),
+  );
+
+  server.registerTool(
+    'extract_discussion_actions',
+    {
+      description: '완료된 토론에서 실행할 일(액션 아이템) 후보를 뽑아 반환합니다. 저장하지 않으므로, 남길 항목은 사용자에게 확인한 뒤 create_planner_item이나 create_todo로 만드세요.',
+      inputSchema: z.object({ discussion_id: z.string() }),
+    },
+    ({ discussion_id }) => run(() => callApi(baseUrl, token, 'POST', `/api/discussions/${discussion_id}/extract-planner-items`, {})),
+  );
+
+  // ── Usage & analytics (read-only) ────────────────────────────────────────
+  server.registerTool(
+    'get_usage',
+    {
+      description: 'CLI 사용량 한도 상태를 반환합니다: { usage: Claude·Codex 요금제 사용률, resetsAt: 한도가 풀리는 시각(유닉스 초, 모르면 null) }. 작업을 여러 개 띄우기 전에 확인하세요.',
+      inputSchema: z.object({}),
+    },
+    () => run(async () => {
+      const usage = await callApi(baseUrl, token, 'GET', '/api/cli/usage');
+      if (!usage.ok) return usage;
+      const limit = await callApi(baseUrl, token, 'GET', '/api/rate-limit');
+      return { ...usage, data: { usage: usage.data, resetsAt: (limit.data as { resetsAt?: number | null } | null)?.resetsAt ?? null } };
+    }),
+  );
+
+  server.registerTool(
+    'get_analytics',
+    {
+      description: '프로젝트의 자동 작업 통계(작업 수, 성공률, 비용, 토큰, CLI별·일별 집계)를 반환합니다. 비용은 API 정가 기준 추정치입니다.',
+      inputSchema: z.object({ project_id: z.string(), period: z.enum(['7d', '30d', '90d', 'all']).optional() }),
+    },
+    ({ project_id, period }) =>
+      run(() => callApi(baseUrl, token, 'GET', `/api/projects/${project_id}/analytics${period ? `?period=${period}` : ''}`)),
+  );
+
   // ── Prompts ──────────────────────────────────────────────────────────────
   // User-invoked recipes over the tools above. Each starts by finding the
   // CLITrigger project for the client's working directory.
@@ -549,6 +843,38 @@ function buildServer(baseUrl: string): McpServer {
 4. 짧게 보고한다: 상태별 개수, 실행 중인 작업, 실패한 작업과 원인, 완료됐지만 아직 병합하지 않은 작업. 재시작·중지 같은 조치는 제안만 하고 실행하지 않는다.`),
   );
 
+  server.registerPrompt(
+    'review',
+    {
+      title: '끝난 작업 검토',
+      description: '최근 끝난 자동 작업의 결과와 변경 내용을 검토하고, 병합·재실행·이어서 실행 중 무엇을 할지 제안합니다.',
+      argsSchema: z.object({ hours: z.string().optional().describe('검토할 기간(시간, 기본 24)') }),
+    },
+    ({ hours }) => userPrompt(`CLITrigger에서 최근 끝난 자동 작업을 검토해줘. 읽기만 하고 아무것도 바꾸지 않는다.
+
+1. get_review_queue로 검토 대기열을 본다${hours ? ` (hours=${hours})` : ''}. 현재 작업 디렉터리의 프로젝트가 있으면(${findProject.replace(/\.$/, '')}) 그 프로젝트 항목을 먼저 본다.
+2. 완료된 작업은 get_todo_result로 커밋과 바뀐 파일을 보고, 바뀐 내용이 작업 설명과 맞는지 판단이 필요하면 get_todo_diff로 diff를 읽는다. 실패·중지된 작업은 get_todo_logs의 마지막 오류 부근으로 원인을 찾는다.
+3. 작업마다 한 줄로 판단한다: 병합해도 됨 / 고칠 점이 있음(continue_todo에 줄 후속 지시까지 적는다) / 다시 실행 필요(retry_todo, 이유) / 버려도 됨. 판단 근거가 된 파일이나 오류를 짧게 붙인다.
+4. 표로 보고하고 끝낸다. 병합·재실행·이어서 실행·삭제는 사용자가 고르면 그때 실행한다. 병합은 MCP로 하지 않으며 사용자가 CLITrigger에서 한다.`),
+  );
+
+  server.registerPrompt(
+    'tidy-docs',
+    {
+      title: '문서 정리',
+      description: '프로젝트 문서(Vault)와 연결한 지식 폴더를 훑어 중복·태그 누락·잘못된 위치를 찾고 정리안을 제안합니다.',
+      argsSchema: z.object({ folder: z.string().optional().describe('정리할 폴더(예: @common). 생략 시 지식 문서 전체') }),
+    },
+    ({ folder }) => userPrompt(`CLITrigger 프로젝트 문서를 정리해줘. 먼저 정리안만 보여주고, 사용자가 승인한 것만 실행한다.
+
+1. ${findProject} 그 프로젝트의 vault_links(연결한 지식 폴더)를 확인한다.
+2. list_vault_files로 문서 목록과 태그를 본다${folder ? ` (prefix=${folder})` : '. 연결 폴더(@별칭/)와 .clitrigger/wiki/ 아래 문서를 대상으로 하고, 소스 코드 폴더의 README 같은 문서는 건드리지 않는다'}. 내용 확인이 필요한 문서만 read_vault_file로 읽고, 비슷한 주제는 search_vault로 찾는다.
+3. 찾을 것: 같은 주제를 다루는 중복 문서(합칠 대상), 태그가 없거나 기존 태그와 표기만 다른 태그(예: GPU/gpu), 위치가 맞지 않는 문서(여러 프로젝트에 통하는 지식이 프로젝트 전용 폴더에 있거나 그 반대), 연결 폴더가 있는데 .clitrigger/wiki/에 남은 지식 문서.
+4. 정리안을 표로 보여준다: 문서, 문제, 제안(이동할 경로·붙일 태그·합칠 대상). 실행하지 않고 승인을 기다린다.
+5. 승인된 것만 실행한다. 같은 폴더 안 이동·이름 변경은 move_vault_file(앱 태그가 따라간다), 프로젝트 폴더와 연결 폴더 사이 이동은 파일 도구로 옮긴 뒤 앱 태그를 set_vault_file_tags로 다시 붙인다. 태그는 파일 frontmatter의 tags를 고친다(html·pdf는 set_vault_file_tags). 합칠 때는 내용을 잃지 않게 한 문서로 모은 뒤 나머지를 지운다.
+6. 바꾼 내용을 목록으로 알려주고 끝낸다.`),
+  );
+
   // ── Vault tags (app DB, the files themselves are never edited) ────────────
   server.registerTool(
     'list_vault_tags',
@@ -590,6 +916,54 @@ function buildServer(baseUrl: string): McpServer {
     },
     ({ project_id, ...body }) =>
       run(() => callApi(baseUrl, token, 'PUT', `/api/projects/${project_id}/vault/tags/color`, body)),
+  );
+
+  // ── Vault files: reach linked folders (@alias/...) that sit outside the CLI's cwd ──
+  server.registerTool(
+    'search_vault',
+    {
+      description: '프로젝트 문서(Vault)와 연결한 외부 지식 폴더를 함께 검색합니다. 파일 이름·제목·태그·본문 앞부분에서 q를 찾습니다(대소문자 무시). 결과의 path는 read_vault_file에 그대로 씁니다(연결 폴더는 @별칭/상대경로).',
+      inputSchema: z.object({ project_id: z.string(), q: z.string().min(1) }),
+    },
+    ({ project_id, q }) => run(async () => {
+      const r = await callApi(baseUrl, token, 'GET', `/api/projects/${project_id}/vault/search?q=${encodeURIComponent(q)}`);
+      return r.ok ? { ...r, data: slimVaultFiles(r.data, '') } : r;
+    }),
+  );
+
+  server.registerTool(
+    'list_vault_files',
+    {
+      description: `프로젝트 문서(Vault) 목록을 path·제목·태그·수정 시각으로 반환합니다. prefix로 폴더를 좁히세요(예: "@common/", ".clitrigger/wiki/"). 결과가 ${MAX_VAULT_LIST}개를 넘으면 잘리고 truncated=true가 붙습니다.`,
+      inputSchema: z.object({ project_id: z.string(), prefix: z.string().optional() }),
+    },
+    ({ project_id, prefix }) => run(async () => {
+      const r = await callApi(baseUrl, token, 'GET', `/api/projects/${project_id}/vault/files`);
+      return r.ok ? { ...r, data: slimVaultFiles(r.data, (prefix ?? '').replace(/\\/g, '/')) } : r;
+    }),
+  );
+
+  server.registerTool(
+    'read_vault_file',
+    {
+      description: '프로젝트 문서(Vault) 파일 하나의 내용을 읽습니다. path는 search_vault·list_vault_files 결과의 형식(연결 폴더는 @별칭/상대경로)입니다.',
+      inputSchema: z.object({ project_id: z.string(), path: z.string() }),
+    },
+    ({ project_id, path }) =>
+      run(() => callApi(baseUrl, token, 'GET', `/api/projects/${project_id}/vault/file?path=${encodeURIComponent(path.replace(/\\/g, '/'))}`)),
+  );
+
+  server.registerTool(
+    'move_vault_file',
+    {
+      description: '프로젝트 문서(Vault) 파일을 옮기거나 이름을 바꿉니다. 앱 태그가 함께 따라갑니다. 프로젝트 폴더와 연결 폴더 사이, 서로 다른 연결 폴더 사이는 옮길 수 없습니다. 대상 파일이 이미 있으면 실패합니다.',
+      inputSchema: z.object({ project_id: z.string(), from: z.string(), to: z.string() }),
+    },
+    ({ project_id, from, to }) =>
+      run(() => callApi(baseUrl, token, 'POST', `/api/projects/${project_id}/vault/rename`, {
+        oldPath: from.replace(/\\/g, '/'),
+        newPath: to.replace(/\\/g, '/'),
+      })),
   );
 
   return server;

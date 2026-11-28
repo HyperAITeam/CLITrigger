@@ -59,6 +59,16 @@ beforeAll(async () => {
   app.put('/api/projects/:id', (req, res) => {
     res.json({ id: req.params.id, body: req.body });
   });
+  app.get('/api/todos/:id/diff', (_req, res) => {
+    res.json({ diff: 'x'.repeat(70_000), stats: { files_changed: 1 } });
+  });
+  app.get('/api/review/queue', (req, res) => {
+    res.json({ query: req.query });
+  });
+  app.get('/api/projects/:id/vault/files', (_req, res) => {
+    const file = (relativePath: string) => ({ relativePath, title: relativePath, tags: [], wikilinks: ['a'], bodyPreview: 'long', size: 1, mtime: 't', kind: 'md' });
+    res.json({ files: [file('@common/a.md'), file('docs/b.md'), ...Array.from({ length: 600 }, (_, i) => file(`@big/${i}.md`))] });
+  });
   app.put('/api/projects/:id/vault/tags/file', (req, res) => {
     res.json({ id: req.params.id, body: req.body });
   });
@@ -96,6 +106,9 @@ describe('MCP endpoint', () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([
+      'continue_todo',
+      'convert_planner_to_todo',
+      'create_discussion',
       'create_planner_item',
       'create_project',
       'create_schedule',
@@ -104,22 +117,47 @@ describe('MCP endpoint', () => {
       'delete_planner_item',
       'delete_schedule',
       'delete_session',
+      'delete_todo',
+      'extract_discussion_actions',
+      'get_analytics',
+      'get_discussion',
       'get_project_status',
+      'get_review_queue',
+      'get_schedule_runs',
+      'get_session_diff',
       'get_session_state',
+      'get_todo_diff',
       'get_todo_logs',
+      'get_todo_result',
+      'get_usage',
+      'list_discussion_agents',
+      'list_planner_items',
       'list_projects',
+      'list_schedules',
+      'list_sessions',
       'list_todos',
+      'list_vault_files',
       'list_vault_tags',
+      'move_vault_file',
       'read_session_output',
+      'read_vault_file',
+      'retry_todo',
+      'schedule_todo_on_reset',
+      'search_vault',
       'send_session_input',
+      'set_schedule_active',
       'set_vault_file_tags',
       'set_vault_tag_color',
       'spawn_session',
+      'start_discussion',
       'start_session',
       'start_todo',
       'stop_session',
       'stop_todo',
+      'trigger_schedule',
+      'update_planner_item',
       'update_project_settings',
+      'update_todo',
       'wait_session_state',
     ]);
     await client.close();
@@ -129,12 +167,14 @@ describe('MCP endpoint', () => {
     const { client, transport } = makeClient(TOKEN);
     await client.connect(transport);
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name).sort()).toEqual(['delegate', 'handoff', 'remember', 'status']);
+    expect(prompts.map((p) => p.name).sort()).toEqual(['delegate', 'handoff', 'remember', 'review', 'status', 'tidy-docs']);
     const cases: { name: string; arguments: Record<string, string>; expected: string[] }[] = [
       { name: 'handoff', arguments: { instruction: '테스트만 돌리기' }, expected: ['list_projects', 'create_session', '테스트만 돌리기'] },
       { name: 'delegate', arguments: { scope: 'UI만' }, expected: ['list_projects', 'create_todo', 'use_worktree=false', 'UI만'] },
       { name: 'remember', arguments: { topic: '포트 함정' }, expected: ['list_projects', 'vault_links', '.clitrigger/wiki/', 'frontmatter', '포트 함정'] },
       { name: 'status', arguments: {}, expected: ['list_projects', 'list_todos', 'get_todo_logs'] },
+      { name: 'review', arguments: { hours: '48' }, expected: ['get_review_queue', 'hours=48', 'get_todo_diff', 'continue_todo'] },
+      { name: 'tidy-docs', arguments: { folder: '@common' }, expected: ['vault_links', 'list_vault_files', 'prefix=@common', 'move_vault_file'] },
     ];
     for (const { name, arguments: args, expected } of cases) {
       const { messages } = await client.getPrompt({ name, arguments: args });
@@ -146,7 +186,7 @@ describe('MCP endpoint', () => {
 
   it('lists the catalog for the settings UI in-process', async () => {
     const catalog = await listMcpCatalog();
-    expect(catalog.tools).toHaveLength(25);
+    expect(catalog.tools).toHaveLength(53);
     expect(catalog.tools.find((tool) => tool.name === 'list_projects')?.description).toBeTruthy();
     const handoff = catalog.prompts.find((prompt) => prompt.name === 'handoff');
     expect(handoff?.title).toBe('새 세션으로 넘기기');
@@ -228,6 +268,42 @@ describe('MCP endpoint', () => {
     expect(await bodyFor({ vault_links: links })).toEqual({ vault_links: links });
     const outOfRange = await client.callTool({ name: 'update_project_settings', arguments: { project_id: 'p1', default_max_turns: 1000 } });
     expect(outOfRange.isError).toBe(true);
+    await client.close();
+  });
+
+  it('get_todo_diff truncates a huge diff and keeps the stats', async () => {
+    const { client, transport } = makeClient(TOKEN);
+    await client.connect(transport);
+    const result = await client.callTool({ name: 'get_todo_diff', arguments: { todo_id: 't1' } });
+    const data = JSON.parse((result.content as Array<{ type: string; text: string }>)[0].text);
+    expect(data.diff).toHaveLength(60_000);
+    expect(data).toMatchObject({ truncated: true, stats: { files_changed: 1 } });
+    await client.close();
+  });
+
+  it('get_review_queue passes hours and statuses as the route query', async () => {
+    const { client, transport } = makeClient(TOKEN);
+    await client.connect(transport);
+    const result = await client.callTool({ name: 'get_review_queue', arguments: { hours: 48, statuses: ['failed', 'stopped'] } });
+    const data = JSON.parse((result.content as Array<{ type: string; text: string }>)[0].text);
+    expect(data.query).toEqual({ hours: '48', statuses: 'failed,stopped' });
+    await client.close();
+  });
+
+  it('list_vault_files filters by prefix, drops previews and caps the list', async () => {
+    const { client, transport } = makeClient(TOKEN);
+    await client.connect(transport);
+    const list = async (args: Record<string, unknown>) => {
+      const result = await client.callTool({ name: 'list_vault_files', arguments: { project_id: 'p1', ...args } });
+      return JSON.parse((result.content as Array<{ type: string; text: string }>)[0].text);
+    };
+    expect(await list({ prefix: '@common/' })).toEqual({
+      files: [{ path: '@common/a.md', title: '@common/a.md', tags: [], kind: 'md', mtime: 't' }],
+      total: 1,
+    });
+    const all = await list({});
+    expect(all).toMatchObject({ total: 602, truncated: true });
+    expect(all.files).toHaveLength(500);
     await client.close();
   });
 
