@@ -52,9 +52,10 @@ export function upsertExtensionRow(id: string, version: string, source: Extensio
   `).run(id, version, JSON.stringify(source), now, now);
 }
 
+/** Doesn't touch updated_at: that marks when the files were (re)installed, which drives "restart needed". */
 export function setExtensionEnabled(id: string, enabled: boolean): boolean {
-  return getDatabase().prepare('UPDATE extensions SET enabled = ?, updated_at = ? WHERE id = ?')
-    .run(enabled ? 1 : 0, new Date().toISOString(), id).changes > 0;
+  return getDatabase().prepare('UPDATE extensions SET enabled = ? WHERE id = ?')
+    .run(enabled ? 1 : 0, id).changes > 0;
 }
 
 export function setExtensionError(id: string, error: string | null): void {

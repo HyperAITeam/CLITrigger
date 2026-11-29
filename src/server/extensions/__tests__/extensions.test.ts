@@ -194,6 +194,24 @@ describe('HTTP routes', () => {
     expect(extensions).toEqual([expect.objectContaining({ id: 'later', enabled: true, loaded: false, pendingRestart: true })]);
   });
 
+  it('re-copying the same version while loaded asks for a restart; toggling on/off does not fake one', async () => {
+    const src = makeExtension(path.join(home, 'src-same'), manifest('same'));
+    installFromFolder(src);
+    setExtensionEnabled('same', true);
+    await loadExtensions();
+    await listen();
+    const state = async () => ((await (await fetch(`${base}/api/extensions`)).json()) as { extensions: Array<{ pendingRestart: boolean }> }).extensions[0].pendingRestart;
+    expect(await state()).toBe(false);
+
+    setExtensionEnabled('same', false);
+    setExtensionEnabled('same', true);
+    expect(await state()).toBe(false);
+
+    await new Promise((r) => setTimeout(r, 5)); // distinct updated_at
+    await fetch(`${base}/api/extensions/same/update`, { method: 'POST' }); // same version 1.0.0
+    expect(await state()).toBe(true);
+  });
+
   it('settings endpoints validate and resolve', async () => {
     installFromFolder(makeExtension(path.join(home, 'src-set'), manifest('cfg', { contributes: { settings: [
       { key: 'limit', type: 'number', default: 10, min: 1, title: 'Limit' },

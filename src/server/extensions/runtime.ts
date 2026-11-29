@@ -22,6 +22,8 @@ export interface LoadedExtension {
   manifest: ExtensionManifest;
   dir: string;
   router: Router;
+  /** extensions.updated_at when loaded. A later install/update bumps it → restart needed (even with the same version). */
+  filesUpdatedAt: string;
 }
 
 export interface ExtensionMcpTool {
@@ -72,7 +74,7 @@ export function syncInstalledFolders(): void {
   }
 }
 
-async function activateOne(id: string, dir: string, manifest: ExtensionManifest): Promise<void> {
+async function activateOne(id: string, dir: string, manifest: ExtensionManifest, filesUpdatedAt: string): Promise<void> {
   const router = Router();
   const myStart: typeof startHooks = [];
   const myDelete: typeof deleteHooks = [];
@@ -116,7 +118,7 @@ async function activateOne(id: string, dir: string, manifest: ExtensionManifest)
   deleteHooks.push(...myDelete);
   mcpTools.push(...myTools);
   for (const fn of myListeners) onSettingsChange(id, fn);
-  loaded.set(id, { id, version: manifest.version, manifest, dir, router });
+  loaded.set(id, { id, version: manifest.version, manifest, dir, router, filesUpdatedAt });
 }
 
 /** Load every enabled extension. Failures are recorded per extension; the app keeps running. */
@@ -132,7 +134,7 @@ export async function loadExtensions(): Promise<void> {
         continue;
       }
       try {
-        await activateOne(row.id, dir, manifest);
+        await activateOne(row.id, dir, manifest, row.updatedAt);
         setExtensionError(row.id, null);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);

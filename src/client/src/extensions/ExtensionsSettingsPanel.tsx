@@ -107,7 +107,8 @@ export default function ExtensionsSettingsPanel() {
         {extensions?.map((ext) => {
           const hasSettings = !!ext.contributes?.settings?.length;
           const open = openSettings === ext.id;
-          const canUpdate = !ext.removed && (ext.source?.type === 'folder' || ext.source?.type === 'link');
+          // Only copies can be "copied again"; a linked folder is loaded in place (rebuild + restart is enough).
+          const canUpdate = !ext.removed && ext.source?.type === 'folder';
           return (
             <li key={ext.id} className="rounded-xl border border-warm-200">
               {/* Info on top, actions on their own row: the settings modal is narrow. */}

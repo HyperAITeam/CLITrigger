@@ -20,8 +20,10 @@ function describe(id: string) {
   }
   const { manifest, errors } = readManifest(extensionLocation(row), row.source.type === 'link' ? undefined : row.id);
   const loaded = !!live;
+  // Loaded and enabled: restart needed when the files were installed/updated after
+  // loading (compares updated_at, so a same-version rebuild counts too).
   const pendingRestart = row.enabled
-    ? (loaded ? live!.version !== row.version : !row.lastError)
+    ? (loaded ? live!.filesUpdatedAt !== row.updatedAt : !row.lastError)
     : loaded;
   return {
     id: row.id,
