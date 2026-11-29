@@ -49,6 +49,9 @@ function commitStaging(staging: string, source: ExtensionSource): InstallResult 
 
 /** Copy a local folder in, or (`link`) load it in place — for developing an extension. */
 export function installFromFolder(folder: string, opts: { link?: boolean } = {}): InstallResult {
+  // A relative path would resolve against the server's working directory, which
+  // the user can't know (and differs between the desktop app and the CLI).
+  if (!path.isAbsolute(folder)) throw new InstallError(`enter the full path of the folder (got a relative path: ${folder})`);
   const abs = path.resolve(folder);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new InstallError(`not a folder: ${abs}`);
   if (opts.link) {

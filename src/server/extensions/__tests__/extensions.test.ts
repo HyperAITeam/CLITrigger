@@ -239,6 +239,8 @@ describe('install', () => {
     fs.mkdirSync(bad, { recursive: true });
     expect(() => installFromFolder(bad)).toThrow(/cannot read clitrigger-extension.json/);
     expect(() => installFromFolder(path.join(home, 'nope'))).toThrow(/not a folder/);
+    // Relative paths would resolve against the server's cwd — refused with a clear message.
+    expect(() => installFromFolder('packages/clitrigger/dist-extension/snapdiff')).toThrow(/full path/);
     expect(listExtensionRows()).toEqual([]);
   });
 

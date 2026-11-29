@@ -57,9 +57,15 @@ describe('Diff panel without an extension', () => {
     await waitFor(() => expect(seen).toBeNull());
 
     withProviders(<DiffInstallGuide onClose={() => {}} />);
-    expect(screen.getByText('https://github.com/OSgoodYZ/SnapDiff')).toBeInTheDocument();
-    expect(screen.getByText('packages/clitrigger/dist-extension/snapdiff')).toBeInTheDocument();
     expect(screen.getByText('The Diff view is provided by the SnapDiff extension.')).toBeInTheDocument();
+    // Get + build, full path, turn it on, restart — in that order.
+    expect(screen.getByText('git clone https://github.com/OSgoodYZ/SnapDiff.git && cd SnapDiff && npm install && npm run build')).toBeInTheDocument();
+    expect(screen.getByText(/SnapDiff\\packages\\clitrigger\\dist-extension\\snapdiff/)).toBeInTheDocument();
+    const steps = [...document.querySelectorAll('ol > li')].map((li) => li.textContent ?? '');
+    expect(steps).toHaveLength(4);
+    expect(steps[1]).toMatch(/full path/);
+    expect(steps[2]).toMatch(/Turn it on/);
+    expect(steps[3]).toMatch(/Restart CLITrigger/);
   });
 });
 
