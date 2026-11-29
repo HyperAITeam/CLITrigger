@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { KeyRound, Cloud, TerminalSquare, Plug } from 'lucide-react';
+import { KeyRound, Cloud, TerminalSquare, Plug, Puzzle } from 'lucide-react';
 import { useI18n } from '../i18n';
 import Modal from './Modal';
 import { TunnelSettingsPanel } from './TunnelSettings';
 import PasswordSettingsPanel from './PasswordSettingsPanel';
 import SessionSettingsPanel from './SessionSettingsPanel';
 import McpSettingsPanel from './McpSettingsPanel';
+import ExtensionsSettingsPanel from '../extensions/ExtensionsSettingsPanel';
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-type Tab = 'account' | 'session' | 'tunnel' | 'mcp';
+type Tab = 'account' | 'session' | 'tunnel' | 'mcp' | 'extensions';
 
 export default function SettingsModal({ open, onClose }: SettingsModalProps) {
   const { t } = useI18n();
@@ -25,6 +26,7 @@ export default function SettingsModal({ open, onClose }: SettingsModalProps) {
     { id: 'session', label: t('settings.tabs.session'), icon: TerminalSquare },
     { id: 'tunnel', label: t('settings.tabs.tunnel'), icon: Cloud },
     { id: 'mcp', label: t('settings.tabs.mcp'), icon: Plug },
+    { id: 'extensions', label: t('settings.tabs.extensions'), icon: Puzzle },
   ];
 
   return (
@@ -68,6 +70,7 @@ export default function SettingsModal({ open, onClose }: SettingsModalProps) {
             {tab === 'session' && <SessionSettingsPanel onClose={onClose} />}
             {tab === 'tunnel' && <TunnelSettingsPanel onClose={onClose} />}
             {tab === 'mcp' && <McpSettingsPanel onClose={onClose} />}
+            {tab === 'extensions' && <ExtensionsSettingsPanel />}
           </div>
         </div>
       </div>

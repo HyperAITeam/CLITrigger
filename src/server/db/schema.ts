@@ -370,6 +370,27 @@ export function initDatabase(db: Database.Database): void {
       sort_order INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (file_path, tag)
     );
+
+    -- Runtime-loaded extensions (src/server/extensions). source = JSON ExtensionSource.
+    CREATE TABLE IF NOT EXISTS extensions (
+      id TEXT PRIMARY KEY,
+      enabled INTEGER NOT NULL DEFAULT 0,
+      version TEXT,
+      source TEXT NOT NULL,
+      last_error TEXT,
+      installed_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    -- Extension settings. project_id '' = app-wide value (NULL would not be unique in a PK).
+    CREATE TABLE IF NOT EXISTS extension_settings (
+      extension_id TEXT NOT NULL,
+      project_id TEXT NOT NULL DEFAULT '',
+      key TEXT NOT NULL,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (extension_id, project_id, key)
+    );
   `);
 
   // Backwards-compatible migration: add new columns to existing DBs

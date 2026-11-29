@@ -7,6 +7,7 @@ import { getSetting } from '../db/app-settings.js';
 import type { VaultFile } from '../services/file-scanner.js';
 import { matchesMcpToken } from '../middleware/auth.js';
 import { TASKS_EXTENSION, clientSupportsTasks, registerTaskHandlers, startTask } from './tasks.js';
+import { getExtensionMcpTools } from '../extensions/runtime.js';
 
 // CLITrigger's MCP server. Tools are thin wrappers over the app's own REST API,
 // called back over loopback — so they reuse the stable HTTP contract (and its
@@ -493,16 +494,6 @@ function buildServer(baseUrl: string): McpServer {
   );
 
   server.registerTool(
-    'get_session_diff',
-    {
-      description: '세션이 시작한 뒤(또는 스냅샷 from 이후) 작업 폴더에서 바뀐 파일 목록을 반환합니다.',
-      inputSchema: z.object({ session_id: z.string(), from: z.string().optional() }),
-    },
-    ({ session_id, from }) =>
-      run(() => callApi(baseUrl, token, 'GET', `/api/sessions/${session_id}/diff${from ? `?from=${encodeURIComponent(from)}` : ''}`)),
-  );
-
-  server.registerTool(
     'create_session',
     {
       description:
@@ -966,7 +957,36 @@ function buildServer(baseUrl: string): McpServer {
       })),
   );
 
+  registerExtensionTools(server);
+
   return server;
+}
+
+// Tools contributed by loaded extensions (src/server/extensions). Extensions
+// describe arguments as a flat type map so they don't need our zod instance.
+function registerExtensionTools(server: McpServer): void {
+  const zodFor = { string: () => z.string(), number: () => z.number(), boolean: () => z.boolean() } as const;
+  for (const tool of getExtensionMcpTools()) {
+    const shape: Record<string, z.ZodTypeAny> = {};
+    for (const [key, arg] of Object.entries(tool.def.args ?? {})) {
+      let field: z.ZodTypeAny = zodFor[arg.type]();
+      if (arg.description) field = field.describe(arg.description);
+      shape[key] = arg.optional ? field.optional() : field;
+    }
+    server.registerTool(
+      tool.name,
+      { description: tool.def.description, inputSchema: z.object(shape) },
+      async (args: Record<string, unknown>) => {
+        try {
+          const out = await tool.handler(args);
+          const text = typeof out === 'string' ? out : JSON.stringify(out, null, 2);
+          return { content: [{ type: 'text' as const, text }] };
+        } catch (err) {
+          return { content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }], isError: true };
+        }
+      },
+    );
+  }
 }
 
 const mcpAuth: RequestHandler = (req, res, next) => {

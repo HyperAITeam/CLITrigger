@@ -5,6 +5,7 @@ import { I18nProvider, useI18n } from './i18n';
 import { ThemeContext, useThemeProvider } from './hooks/useTheme';
 import { NotificationContext, useNotificationProvider } from './hooks/useNotification';
 import { initPlugins } from './plugins/init';
+import { exposeExtensionHost } from './extensions/host';
 import { ToastProvider, useToast } from './hooks/useToast';
 import { DialogProvider } from './hooks/useDialog';
 import ToastContainer from './components/Toast';
@@ -14,6 +15,7 @@ import { ApiError } from './api/client';
 import './index.css';
 
 initPlugins();
+exposeExtensionHost();
 
 // Electron exe: Ctrl+wheel arrives as a forwarded 'terminal:zoom' event (see
 // electron/main.cjs). A hovered terminal turns it into font zoom in

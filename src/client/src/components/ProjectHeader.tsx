@@ -10,6 +10,7 @@ import { useI18n } from '../i18n';
 import { CLI_TOOLS, type CliTool, getToolConfig } from '../cli-tools';
 import { getClientPlugins } from '../plugins/registry';
 import HarnessPanel from '../plugins/harness/HarnessPanel';
+import ProjectExtensionsSettings, { useProjectConfigurableExtensions } from '../extensions/ProjectExtensionsSettings';
 import ProjectProcessesPanel from './ProjectProcessesPanel';
 import { Pencil, FolderOpen, Settings, BarChart3, RotateCcw, AlertTriangle, Terminal, GitBranch, X } from 'lucide-react';
 import IconButton from './IconButton';
@@ -50,6 +51,8 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
   });
   // Each gets its own settings section (like SVN). Terminals/Automation stay fixed.
   const toggleableTabs = ['web', 'files', 'planner', 'sessions', ...(project.is_git_repo ? ['git'] : [])];
+  // Extensions with per-project settings get an "Extensions" section (saves on change, not via Save).
+  const configurableExtensions = useProjectConfigurableExtensions();
   // True when the project folder is detected as an SVN working copy. Drives
   // the SVN settings tab — shown for any SVN working copy regardless of git
   // presence (a folder can be both), or when SVN is already enabled so the
@@ -337,6 +340,7 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
               { key: 'execution', label: t('header.execConfig') },
               ...toggleableTabs.map((key) => ({ key, label: t(`tabs.${key}`) })),
               ...(showSvnTab ? [{ key: 'svn', label: t('tabs.svn') || 'SVN' }] : []),
+              ...(configurableExtensions.length ? [{ key: 'extensions', label: t('extensions.title') }] : []),
             ].map((s) => (
               <button
                 key={s.key}
@@ -864,6 +868,10 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
 
           {settingsSection === 'harness' && (
             <HarnessPanel project={project} onImportAsTask={() => {}} />
+          )}
+
+          {settingsSection === 'extensions' && (
+            <ProjectExtensionsSettings projectId={project.id} extensions={configurableExtensions} />
           )}
 
           {!project.is_git_repo && (

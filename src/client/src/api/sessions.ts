@@ -12,48 +12,6 @@ export function getSession(id: string): Promise<Session> {
   return get(`/api/sessions/${id}`);
 }
 
-// Diff of everything the session changed since it started (committed +
-// uncommitted). available:false when the project isn't a git repo.
-export interface SessionDiffFile {
-  path: string;
-  status: string;
-  insertions: number;
-  deletions: number;
-  binary: boolean;
-}
-
-// A mid-session capture point; usable as a Diff page base (diff = sha..now).
-export interface SessionSnapshot {
-  seq: number;
-  sha: string;
-  at: string;
-}
-
-// `from` (a capture SHA) scopes the diff to "since that capture" instead of the
-// default "since session start".
-// `now` is the working-tree snapshot SHA for this diff; the client feeds it back
-// to getSessionFileDiff so per-file requests reuse the snapshot instead of
-// re-scanning the working tree each click.
-export function getSessionDiff(id: string, from?: string): Promise<{ available: boolean; reason?: string; files?: SessionDiffFile[]; base?: string | null; now?: string | null }> {
-  const query = from ? `?${new URLSearchParams({ from })}` : '';
-  return get(`/api/sessions/${id}/diff${query}`);
-}
-
-export function getSessionFileDiff(id: string, filePath: string, from?: string, now?: string): Promise<{ available: boolean; reason?: string; diff?: string }> {
-  const params = new URLSearchParams({ path: filePath });
-  if (from) params.set('from', from);
-  if (now) params.set('now', now);
-  return get(`/api/sessions/${id}/diff/file?${params}`);
-}
-
-export function getSessionSnapshots(id: string): Promise<{ base: string | null; snapshots: SessionSnapshot[] }> {
-  return get(`/api/sessions/${id}/snapshots`);
-}
-
-export function captureSessionSnapshot(id: string): Promise<{ available: boolean; reason?: string; snapshots?: SessionSnapshot[] }> {
-  return post(`/api/sessions/${id}/snapshot`, {});
-}
-
 export function createSession(
   projectId: string,
   data: { title: string; description?: string; cli_tool?: string; use_worktree?: boolean; memory_inject_mode?: 'none' | 'all' | 'selected' | 'auto'; memory_node_ids?: string[]; memory_raw_file_paths?: string[]; tag_id?: string | null; shell?: string }

@@ -50,6 +50,8 @@ import { logStreamer } from './services/log-streamer.js';
 import { checkAllTools } from './services/cli-status.js';
 import { registerPlugin, mountPluginRoutes } from './plugins/registry.js';
 import { harnessPlugin } from './plugins/harness/index.js';
+import extensionsRouter from './extensions/routes.js';
+import { extensionApiRouter, loadExtensions } from './extensions/runtime.js';
 import { isAllowedHost, isAllowedOrigin } from './middleware/request-origin.js';
 
 const app = express();
@@ -286,6 +288,11 @@ app.use('/api', personalRouter);
 app.use('/api', favoritesRouter);
 app.use('/api', mcpRouter);
 mountPluginRoutes(app);
+
+// --- Extensions (loaded at runtime from the extensions folder; see src/server/extensions) ---
+app.use('/api', extensionsRouter);
+app.use('/api/ext', extensionApiRouter());
+void loadExtensions();
 
 // MCP endpoint (bearer-auth, not under /api). Mount before static/SPA serving
 // so the catch-all does not swallow /mcp.

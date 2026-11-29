@@ -445,6 +445,13 @@ ipcMain.on('window:focus-self', (event) => {
 
 // Minimize the sender's OS window. Frameless popouts render their own top bar
 // (no native minimize button) and the web platform offers no equivalent.
+// Settings → Extensions "Restart now". Goes through the normal before-quit
+// cleanup (server shutdown), then the relaunch scheduled here starts a fresh app.
+ipcMain.on('app:relaunch', () => {
+  app.relaunch();
+  app.quit();
+});
+
 ipcMain.on('window:minimize-self', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed() || !win.isMinimizable()) return;

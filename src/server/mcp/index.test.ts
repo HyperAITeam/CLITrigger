@@ -124,7 +124,6 @@ describe('MCP endpoint', () => {
       'get_project_status',
       'get_review_queue',
       'get_schedule_runs',
-      'get_session_diff',
       'get_session_state',
       'get_todo_diff',
       'get_todo_logs',
@@ -186,7 +185,7 @@ describe('MCP endpoint', () => {
 
   it('lists the catalog for the settings UI in-process', async () => {
     const catalog = await listMcpCatalog();
-    expect(catalog.tools).toHaveLength(53);
+    expect(catalog.tools).toHaveLength(52);
     expect(catalog.tools.find((tool) => tool.name === 'list_projects')?.description).toBeTruthy();
     const handoff = catalog.prompts.find((prompt) => prompt.name === 'handoff');
     expect(handoff?.title).toBe('새 세션으로 넘기기');

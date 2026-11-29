@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // activation the caller doesn't have when reacting to a bus message. Used
   // by popout windows when the main window's dock chip asks them to front.
   windowFocus: () => ipcRenderer.send('window:focus-self'),
+  // Restart the whole app (server included) — extension changes apply on restart.
+  relaunchApp: () => ipcRenderer.send('app:relaunch'),
   // Minimize this window's BrowserWindow. Frameless popouts have no native
   // titlebar buttons, so their own top bar needs this bridge — the web
   // platform has no window.minimize().

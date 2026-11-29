@@ -482,7 +482,7 @@ export default function Sidebar({ onLogout, authRequired, connected, onEvent, on
         </IconButton>
         <IconButton
           onClick={() => setShowSettings(true)}
-          label={t('settings.title')}
+          label={t('settings.tooltip')}
           size="lg"
         >
           <Settings size={16} />
@@ -800,7 +800,7 @@ export default function Sidebar({ onLogout, authRequired, connected, onEvent, on
           </IconButton>
           <IconButton
             onClick={() => setShowSettings(true)}
-            label={t('settings.title')}
+            label={t('settings.tooltip')}
           >
             <Settings size={16} />
           </IconButton>

@@ -53,3 +53,7 @@ clitrigger-plugin.zip
 
 # TODO attachment images the orchestrator copies into the work dir (see orchestrator.ts)
 .task-images/
+
+# Runtime extensions + their data (next to the DB in dev)
+/extensions/
+/extension-data/

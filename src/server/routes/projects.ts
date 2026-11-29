@@ -4,7 +4,8 @@ import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { osOpenPath } from '../utils/open-path.js';
 import os from 'os';
-import { createProject, getAllProjects, getProjectById, updateProject, deleteProject, syncProjectCliDefaults, reorderProjects } from '../db/queries.js';
+import { createProject, getAllProjects, getProjectById, updateProject, deleteProject, syncProjectCliDefaults, reorderProjects, getSessionsByProjectId } from '../db/queries.js';
+import { emitSessionDeleted } from '../extensions/runtime.js';
 import { worktreeManager } from '../services/worktree-manager.js';
 import { parseAutoDelegate } from '../services/auto-delegate.js';
 import { parseLoopConfig } from '../services/task-loop.js';
@@ -468,11 +469,14 @@ router.delete('/:id', (req: Request<{ id: string }>, res: Response) => {
   try {
     // Clean up image files before CASCADE deletes DB rows
     cleanupProjectImages(req.params.id);
+    // Sessions go with the project (CASCADE); let extensions clean up their per-session data.
+    const sessionIds = getSessionsByProjectId(req.params.id).map((s) => s.id);
     const deleted = deleteProject(req.params.id);
     if (!deleted) {
       res.status(404).json({ error: 'Project not found' });
       return;
     }
+    sessionIds.forEach(emitSessionDeleted);
     res.status(204).send();
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';

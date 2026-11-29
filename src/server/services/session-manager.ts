@@ -7,8 +7,8 @@ import { AgentStateTracker, type AgentState, type AgentStateHints } from './agen
 import { broadcaster, encodeSessionFrame } from '../websocket/broadcaster.js';
 import { applyMemoryInjection, parseRawFilePaths, type MemoryInjectMode } from './memory-inject-hook.js';
 import { broadcastProjectStatus } from './project-status.js';
-import { snapshotWorkingTree } from '../lib/git-diff.js';
 import { hasClaudeConversation } from '../lib/claude-conversations.js';
+import { emitSessionStart } from '../extensions/runtime.js';
 import * as queries from '../db/queries.js';
 
 const RAW_FLUSH_BYTES = 4 * 1024;
@@ -47,11 +47,6 @@ export class SessionManager {
   // flushes. Populated by the drain block in startSession, cleared on
   // stop/exit; the DB lookup remains as the fallback for cache misses.
   private livePids: Map<string, number> = new Map();
-
-  // sessionId → in-flight diff-base snapshot (started just before PTY spawn,
-  // resolves after base_commit lands in the DB). The Diff route awaits this
-  // instead of falling back to a HEAD-only diff that hides untracked files.
-  private pendingBaseSnapshots: Map<string, Promise<void>> = new Map();
 
   // sessionId → heuristic agent-state tracker for the current/last PTY run.
   // Entries survive process exit so REST keeps answering `done` afterwards;
@@ -132,12 +127,6 @@ export class SessionManager {
       broadcaster.on('session:agent-state', onState);
       broadcaster.on('session:status-changed', onStatus);
     });
-  }
-
-  /** Resolves once the session's diff-base snapshot (if in flight) is in the DB. */
-  async waitForBaseSnapshot(sessionId: string): Promise<void> {
-    const pending = this.pendingBaseSnapshots.get(sessionId);
-    if (pending) await pending;
   }
 
   /**
@@ -336,30 +325,11 @@ export class SessionManager {
       }
     }
 
-    // Snapshot the working tree once at first start (kept across resume) as the
-    // baseline for the Diff view. A full snapshot — not just HEAD — so that on a
-    // shared/main checkout, changes already present before the session started
-    // (e.g. a stray untracked file) are excluded; only what the session itself
-    // changes shows up. See snapshotWorkingTree().
-    //
-    // Kicked off BEFORE the PTY spawns (not awaited — start stays instant):
-    // started after spawn, the scan raced the CLI's boot-time edits and could
-    // bake them into the base, hiding them from the Diff forever. Started
-    // here, the CLI process doesn't even exist yet; only a scan still running
-    // when the CLI's first write lands could miss it (huge repos).
-    // resolveSessionDiff (routes/sessions.ts) awaits the pending promise via
-    // waitForBaseSnapshot, so an early-opened Diff sees the real base instead
-    // of falling back to a HEAD-only diff that hides untracked files.
-    if (!session.base_commit && project.is_git_repo) {
-      const snapshot = snapshotWorkingTree(workDir)
-        .then((base) => { if (base) queries.updateSession(sessionId, { base_commit: base }); })
-        .catch((err) => {
-          const message = err instanceof Error ? err.message : String(err);
-          queries.createSessionLog(sessionId, 'error', `Diff base snapshot failed: ${message}`);
-        })
-        .finally(() => { this.pendingBaseSnapshots.delete(sessionId); });
-      this.pendingBaseSnapshots.set(sessionId, snapshot);
-    }
+    // Extensions (e.g. SnapDiff) take their diff baseline here, before the CLI
+    // process exists. Awaited (capped, see emitSessionStart): a scan still
+    // running when the CLI's first write lands would bake that write into the
+    // baseline and hide it from the Diff.
+    await emitSessionStart({ id: sessionId, projectId: session.project_id, workDir: workDir.replace(/\\/g, '/'), resume });
 
     let pid: number;
     let exitPromise: Promise<number>;

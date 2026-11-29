@@ -49,6 +49,7 @@ These encode constraints that aren't obvious from the code. Apply when touching 
 - **Floating Window state gating**: `SessionWindowsHost` persists `OpenGroup[]` to `sessionGroups:{projectId}` localStorage. Persist must be **gated on `sessions` having loaded** so empty-during-load doesn't nuke restored state. Hydrate in `useState` initializer (synchronous), not a post-mount effect — a persist effect can race and write `[]` first.
 - **Raw Binary Streaming**: **DB `session_raw_chunks` are the single source of truth for replay** — `session:subscribe` flushes the in-flight buffer then sends only DB chunks. Never replay from both ring buffer + DB (causes duplicate output).
 - **Native Focus Handoff (Electron)**: React `element.focus()` doesn't reclaim native HWND focus from xterm.js. Use the IPC bridge: `electronAPI.imeReset()` → `mainWindow.webContents.focus()` in main process, then RAF twice before focusing the target.
+- **Runtime extensions** (`src/server/extensions`, `src/client/src/extensions`; guide: `docs/EXTENSIONS.md`): local folders only (copy or link) — no npm/archive install, by design. Loaded once at startup, so enable/disable/add/update/remove apply **after restart** (ESM can't be unloaded). Extension client bundles must use the host React from `window.__CLITRIGGER_EXT__` (a bundled second React breaks hooks). `emitSessionStart` is **awaited (capped 3s) before the CLI spawns** — the session Diff baseline depends on it; don't make it fire-and-forget. The session Diff panel itself comes from an extension (SnapDiff); there is no built-in session diff anymore.
 
 ## UI Guidelines
 
@@ -73,6 +74,13 @@ Key vars: `PORT` (default 3000), `DB_PATH`, `TUNNEL_ENABLED`, `HEADLESS`, `DISAB
 ## Language
 
 UI and documentation are primarily in Korean. Commit messages: Korean or English. Codebase (identifiers, comments): English.
+
+## Where Documents Go
+
+Decide by audience before writing a document:
+
+- **Internal (maintainer-only)** — development plans, design notes, work logs, investigation notes: write to the maintainer's local vault `C:\Osgood\.MainCliTrigger\CLITrigger\<type>\` (`plan/`, `concept/`, `decision/`, `pattern/`). **Never commit these to the repo.** Use the vault's frontmatter: `id` (UUID), `title`, `tags` (first tag = type: `Plan`/`Concept`/`Decision`/`Pattern`), `created_at`, `updated_at` (ISO; bump on edit). Link related notes with `[[title]]`. Filenames: Korean words joined by `-`.
+- **Public (users/contributors)** — setup, usage, changelog, release notes: commit under `docs/` (`update-docs` skill) or publish to the GitHub Wiki (`update-wiki` skill).
 
 ## Task Execution Guidelines
 

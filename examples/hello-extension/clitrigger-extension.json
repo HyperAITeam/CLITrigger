@@ -1,0 +1,18 @@
+{
+  "id": "hello",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "displayName": "Hello extension",
+  "displayNameKo": "Hello 예제 확장",
+  "description": "Minimal example: a session panel, a server route, a setting, a session hook and an MCP tool.",
+  "server": "server.mjs",
+  "client": "client.js",
+  "contributes": {
+    "sessionPanel": { "id": "hello", "title": "Hello", "replacesBuiltin": "diff" },
+    "mcpTools": true,
+    "settings": [
+      { "key": "greeting", "type": "string", "default": "Hello", "title": "Greeting", "titleKo": "인사말" },
+      { "key": "verbose", "type": "boolean", "default": false, "title": "Verbose log", "titleKo": "자세한 로그", "scope": "app" }
+    ]
+  }
+}

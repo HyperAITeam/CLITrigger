@@ -16,7 +16,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Play, Send, ChevronDown, ChevronUp, Loader2, GitCompare, Clipboard, ListTodo } from 'lucide-react';
 import SessionTerminal from '../SessionTerminal';
-import SessionDiffPanel from '../SessionDiffPanel';
+import ExtensionSessionPanel from '../../extensions/ExtensionSessionPanel';
+import DiffInstallGuide from '../../extensions/DiffInstallGuide';
+import { useDiffPanelExtension } from '../../extensions/loader';
 import { CMD, CMD_FONT } from '../terminal-theme';
 import { useI18n } from '../../i18n';
 import { useToast } from '../../hooks/useToast';
@@ -84,8 +86,10 @@ export default function SessionPane({
   // when opened; the terminal reflows (its ResizeObserver refits) as it shrinks.
   const [diffOpen, setDiffOpen] = useState(false);
   const [diffWidth, setDiffWidth] = useState(480);
-  // Diff only works on a git repo; hide the button/shortcut/panel otherwise.
-  const canDiff = !!session.is_git_repo;
+  // The Diff panel comes from an extension (SnapDiff) and works on any folder.
+  // Without one, the button opens an install guide instead.
+  const diffExtension = useDiffPanelExtension();
+  const canDiff = diffExtension !== undefined;
   const paneRef = useRef<HTMLDivElement>(null);
   const startDiffResize = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -474,13 +478,18 @@ export default function SessionPane({
             }}
           />
           <div style={{ width: diffWidth, flexShrink: 0, minWidth: 0, height: '100%' }}>
-            <SessionDiffPanel
-              sessionId={session.id}
-              projectId={session.project_id}
-              onEvent={onEvent}
-              sendMessage={sendMessage}
-              onClose={() => setDiffOpen(false)}
-            />
+            {diffExtension ? (
+              <ExtensionSessionPanel
+                extension={diffExtension}
+                sessionId={session.id}
+                projectId={session.project_id}
+                onEvent={onEvent}
+                sendMessage={sendMessage}
+                onClose={() => setDiffOpen(false)}
+              />
+            ) : (
+              <DiffInstallGuide onClose={() => setDiffOpen(false)} />
+            )}
           </div>
         </>
       )}
