@@ -22,7 +22,8 @@ export interface SettingDecl {
 export type ExtensionSource =
   | { type: 'manual' }
   | { type: 'folder'; path: string }
-  | { type: 'link'; path: string };
+  | { type: 'link'; path: string }
+  | { type: 'github'; repo: string; version: string };
 
 export interface ExtensionInfo {
   id: string;
@@ -45,6 +46,13 @@ export interface ExtensionInfo {
     mcpTools?: boolean;
     settings?: SettingDecl[];
   };
+  /** GitHub repo updates come from; null when not updatable (e.g. a linked dev folder). */
+  updateRepo?: string | null;
+  latestVersion?: string | null;
+  updateAvailable?: boolean;
+  autoUpdate?: boolean;
+  checkedAt?: string | null;
+  checkError?: string | null;
 }
 
 export interface SettingsResponse {
@@ -60,6 +68,13 @@ const base = '/api/extensions';
 
 export const listExtensions = () => get<{ extensions: ExtensionInfo[] }>(base).then((r) => r.extensions);
 export const installFromFolder = (path: string, link: boolean) => post<InstallResponse>(`${base}/install`, { path, link });
+/** Latest GitHub Release zip of "owner/repo". */
+export const installFromGithub = (repo: string) => post<InstallResponse>(`${base}/install`, { github: repo });
+export const checkForUpdate = (id: string) =>
+  post<{ current: string | null; latest: string; available: boolean; extension: ExtensionInfo }>(`${base}/${id}/check-update`);
+export const updateFromGithub = (id: string) =>
+  post<{ previousVersion: string | null; version: string; extension: ExtensionInfo }>(`${base}/${id}/github-update`);
+export const setAutoUpdate = (id: string, enabled: boolean) => put<{ extension: ExtensionInfo }>(`${base}/${id}/auto-update`, { enabled });
 export const updateExtension = (id: string) => post<{ previousVersion: string | null; extension: ExtensionInfo }>(`${base}/${id}/update`);
 export const setExtensionEnabled = (id: string, enabled: boolean) => post<{ extension: ExtensionInfo }>(`${base}/${id}/${enabled ? 'enable' : 'disable'}`);
 export const uninstallExtension = (id: string, purge: boolean) => del<{ extensions: ExtensionInfo[] }>(`${base}/${id}${purge ? '?purge=1' : ''}`);

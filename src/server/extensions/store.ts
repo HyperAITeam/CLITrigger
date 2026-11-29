@@ -18,14 +18,36 @@ export interface ExtensionRow {
   lastError: string | null;
   installedAt: string;
   updatedAt: string;
+  /** Install new GitHub releases automatically (applied on restart). */
+  autoUpdate: boolean;
+  /** Latest release version seen by the last check, and when / why it failed. */
+  latestVersion: string | null;
+  checkedAt: string | null;
+  checkError: string | null;
 }
 
-interface RawRow { id: string; enabled: number; version: string | null; source: string; last_error: string | null; installed_at: string; updated_at: string }
+interface RawRow {
+  id: string; enabled: number; version: string | null; source: string; last_error: string | null; installed_at: string; updated_at: string;
+  auto_update: number | null; latest_version: string | null; checked_at: string | null; check_error: string | null;
+}
 
 function toRow(r: RawRow): ExtensionRow {
   let source: ExtensionSource;
   try { source = JSON.parse(r.source); } catch { source = { type: 'manual' }; }
-  return { id: r.id, enabled: !!r.enabled, version: r.version, source, lastError: r.last_error, installedAt: r.installed_at, updatedAt: r.updated_at };
+  return {
+    id: r.id, enabled: !!r.enabled, version: r.version, source, lastError: r.last_error, installedAt: r.installed_at, updatedAt: r.updated_at,
+    autoUpdate: !!r.auto_update, latestVersion: r.latest_version, checkedAt: r.checked_at, checkError: r.check_error,
+  };
+}
+
+export function setAutoUpdate(id: string, on: boolean): boolean {
+  return getDatabase().prepare('UPDATE extensions SET auto_update = ? WHERE id = ?').run(on ? 1 : 0, id).changes > 0;
+}
+
+/** Record the result of an update check (latestVersion null + error when the check failed). */
+export function recordUpdateCheck(id: string, latestVersion: string | null, error: string | null): void {
+  getDatabase().prepare('UPDATE extensions SET latest_version = COALESCE(?, latest_version), checked_at = ?, check_error = ? WHERE id = ?')
+    .run(latestVersion, new Date().toISOString(), error, id);
 }
 
 /** Folder an installed extension loads from: the linked path, or <extensionsDir>/<id>. */

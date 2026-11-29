@@ -8,6 +8,8 @@ import ExtensionSessionPanel from '../extensions/ExtensionSessionPanel';
 import ExtensionSettingsForm from '../extensions/ExtensionSettingsForm';
 import type { SessionPanelProps } from '../extensions/host';
 
+vi.mock('../hooks/useDialog', () => ({ useDialog: () => ({ confirm: async () => true, prompt: async () => null }) }));
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 function withProviders(ui: React.ReactElement) {
@@ -66,6 +68,31 @@ describe('Diff panel without an extension', () => {
     expect(steps[1]).toMatch(/full path/);
     expect(steps[2]).toMatch(/Turn it on/);
     expect(steps[3]).toMatch(/Restart CLITrigger/);
+    expect(screen.getByRole('button', { name: /Install SnapDiff/ })).toBeInTheDocument();
+  });
+
+  it('[Install SnapDiff] installs the latest GitHub release, turns it on, and asks for a restart', async () => {
+    const calls: Array<{ url: string; body?: unknown }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url === '/api/extensions/install') return json({ installed: 'snapdiff', previousVersion: null, extension: { id: 'snapdiff' } });
+      return json({ extension: { id: 'snapdiff', enabled: true } });
+    }));
+    withProviders(<DiffInstallGuide onClose={() => {}} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Install SnapDiff/ })); });
+    expect(await screen.findByText('SnapDiff is installed and on. Restart CLITrigger to see the Diff.')).toBeInTheDocument();
+    expect(calls).toEqual([
+      { url: '/api/extensions/install', body: { github: 'OSgoodYZ/SnapDiff' } },
+      { url: '/api/extensions/snapdiff/enable', body: undefined },
+    ]);
+  });
+
+  it('shows the install error and keeps the button', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'OSgoodYZ/SnapDiff has no published release' }, 400)));
+    withProviders(<DiffInstallGuide onClose={() => {}} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Install SnapDiff/ })); });
+    expect(await screen.findByText('OSgoodYZ/SnapDiff has no published release')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Install SnapDiff/ })).not.toBeDisabled();
   });
 });
 

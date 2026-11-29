@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { EXTENSION_API_VERSION, MANIFEST_FILE, type ExtensionManifest, type SettingDecl, type SettingValue } from './types.js';
+import { REPO_RE as GITHUB_REPO_RE } from './github.js';
 
 export const EXTENSION_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SETTING_KEY_RE = /^[a-zA-Z0-9_.-]{1,64}$/;
@@ -70,6 +71,9 @@ export function validateManifest(raw: unknown, folderName?: string): { manifest:
     }
   }
   errors.push(...validateSettings(m.contributes?.settings));
+  if (m.update !== undefined && (typeof m.update?.github !== 'string' || !GITHUB_REPO_RE.test(m.update.github))) {
+    errors.push('update.github must be "owner/repo"');
+  }
   return errors.length ? { manifest: null, errors } : { manifest: m, errors: [] };
 }
 

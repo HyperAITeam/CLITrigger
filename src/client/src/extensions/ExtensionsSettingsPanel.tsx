@@ -4,7 +4,8 @@ import { useI18n } from '../i18n';
 import { useToast } from '../hooks/useToast';
 import { useDialog } from '../hooks/useDialog';
 import {
-  displayName, installFromFolder, listExtensions, setExtensionEnabled, uninstallExtension, updateExtension,
+  checkForUpdate, displayName, installFromFolder, installFromGithub, listExtensions, setAutoUpdate, setExtensionEnabled,
+  uninstallExtension, updateExtension, updateFromGithub,
   type ExtensionInfo,
 } from './api';
 import ExtensionSettingsForm from './ExtensionSettingsForm';
@@ -25,6 +26,7 @@ export default function ExtensionsSettingsPanel() {
   const { success: toastSuccess, error: toastError } = useToast();
   const { confirm } = useDialog();
   const [extensions, setExtensions] = useState<ExtensionInfo[] | null>(null);
+  const [repo, setRepo] = useState('');
   const [folder, setFolder] = useState('');
   const [link, setLink] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,11 +37,11 @@ export default function ExtensionsSettingsPanel() {
   }, [toastError]);
   useEffect(reload, [reload]);
 
-  const run = async (fn: () => Promise<unknown>, doneMsg?: string) => {
+  const run = async (fn: () => Promise<unknown>, doneMsg?: string | ((r: unknown) => string)) => {
     setBusy(true);
     try {
-      await fn();
-      if (doneMsg) toastSuccess(doneMsg);
+      const r = await fn();
+      if (doneMsg) toastSuccess(typeof doneMsg === 'function' ? doneMsg(r) : doneMsg);
     } catch (err) {
       toastError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -48,13 +50,21 @@ export default function ExtensionsSettingsPanel() {
     }
   };
 
-  const install = () => {
+  const installRepo = () => {
+    if (repo.trim()) void run(() => installFromGithub(repo.trim()), t('extensions.installedMsg'));
+  };
+  const installFolder = () => {
     if (folder.trim()) void run(() => installFromFolder(folder.trim(), link), t('extensions.installedMsg'));
   };
 
   const toggle = async (ext: ExtensionInfo) => {
     if (!ext.enabled && !(await confirm({ message: t('extensions.enableConfirm'), confirmLabel: t('extensions.enable') }))) return;
     void run(() => setExtensionEnabled(ext.id, !ext.enabled));
+  };
+
+  const toggleAutoUpdate = async (ext: ExtensionInfo) => {
+    if (!ext.autoUpdate && !(await confirm({ message: t('extensions.autoUpdateConfirm').replace('{repo}', ext.updateRepo ?? ''), confirmLabel: t('extensions.autoUpdate') }))) return;
+    void run(() => setAutoUpdate(ext.id, !ext.autoUpdate));
   };
 
   const remove = async (ext: ExtensionInfo) => {
@@ -64,7 +74,6 @@ export default function ExtensionsSettingsPanel() {
   };
 
   const pendingRestart = extensions?.some((e) => e.pendingRestart) ?? false;
-  const canInstall = !busy && !!folder.trim();
 
   return (
     <div className="p-8">
@@ -81,21 +90,32 @@ export default function ExtensionsSettingsPanel() {
       )}
 
       {/* Install */}
-      <section className="mb-6 p-4 rounded-xl border border-warm-200">
-        <div className="text-xs font-semibold text-warm-700 mb-1">{t('extensions.install')}</div>
-        <p className="text-2xs text-warm-400 mb-3">{t('extensions.installHint')}</p>
-        <div className="space-y-2">
+      <section className="mb-6 p-4 rounded-xl border border-warm-200 space-y-4">
+        <div>
+          <div className="text-xs font-semibold text-warm-700 mb-1">{t('extensions.installGithub')}</div>
+          <p className="text-2xs text-warm-400 mb-2">{t('extensions.installGithubHint')}</p>
           <div className="flex gap-2">
-            <input className="input-field flex-1 min-w-0 font-mono text-xs" placeholder={t('extensions.folderPath')} value={folder}
-              onChange={(e) => setFolder(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && canInstall) install(); }} />
-            <button type="button" className="btn-primary text-xs shrink-0" disabled={!canInstall} onClick={install}>{t('extensions.install')}</button>
+            <input className="input-field flex-1 min-w-0 font-mono text-xs" placeholder="owner/repo  (OSgoodYZ/SnapDiff)" value={repo}
+              onChange={(e) => setRepo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && repo.trim() && !busy) installRepo(); }} />
+            <button type="button" className="btn-primary text-xs shrink-0" disabled={busy || !repo.trim()} onClick={installRepo}>{t('extensions.installBtn')}</button>
           </div>
-          <label className="flex items-center gap-1.5 text-2xs text-warm-500 cursor-pointer">
-            <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} className="accent-accent" />
-            {t('extensions.link')}
-          </label>
         </div>
-        <p className="flex items-start gap-1.5 text-2xs text-warm-400 mt-3">
+        <div>
+          <div className="text-xs font-semibold text-warm-700 mb-1">{t('extensions.install')}</div>
+          <p className="text-2xs text-warm-400 mb-2">{t('extensions.installHint')}</p>
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <input className="input-field flex-1 min-w-0 font-mono text-xs" placeholder={t('extensions.folderPath')} value={folder}
+                onChange={(e) => setFolder(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && folder.trim() && !busy) installFolder(); }} />
+              <button type="button" className="btn-primary text-xs shrink-0" disabled={busy || !folder.trim()} onClick={installFolder}>{t('extensions.install')}</button>
+            </div>
+            <label className="flex items-center gap-1.5 text-2xs text-warm-500 cursor-pointer">
+              <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} className="accent-accent" />
+              {t('extensions.link')}
+            </label>
+          </div>
+        </div>
+        <p className="flex items-start gap-1.5 text-2xs text-warm-400">
           <AlertTriangle size={12} className="mt-px shrink-0 text-status-warning" />
           {t('extensions.warning')}
         </p>
@@ -108,7 +128,8 @@ export default function ExtensionsSettingsPanel() {
           const hasSettings = !!ext.contributes?.settings?.length;
           const open = openSettings === ext.id;
           // Only copies can be "copied again"; a linked folder is loaded in place (rebuild + restart is enough).
-          const canUpdate = !ext.removed && ext.source?.type === 'folder';
+          const canRecopy = !ext.removed && ext.source?.type === 'folder';
+          const canGithub = !ext.removed && !!ext.updateRepo;
           return (
             <li key={ext.id} className="rounded-xl border border-warm-200">
               {/* Info on top, actions on their own row: the settings modal is narrow. */}
@@ -118,17 +139,20 @@ export default function ExtensionsSettingsPanel() {
                     <span className="text-sm font-medium text-warm-800">{displayName(ext, lang)}</span>
                     {ext.version && <span className="text-2xs text-warm-400">v{ext.version}</span>}
                     <StatusBadge ext={ext} />
+                    {ext.updateAvailable && <span className="text-2xs px-1.5 py-0.5 rounded whitespace-nowrap bg-accent/15 text-accent">{t('extensions.newVersion').replace('{version}', ext.latestVersion ?? '')}</span>}
                     {ext.pendingRestart && !ext.removed && <span className="text-2xs text-status-warning whitespace-nowrap">{t('extensions.status.restart')}</span>}
                   </div>
                   <div className="text-2xs text-warm-400 truncate">
                     {ext.id}{ext.source && ` · ${t(`extensions.sourceLabel.${ext.source.type}`)}`}
                     {ext.source && 'path' in ext.source && ` · ${ext.source.path}`}
+                    {ext.updateRepo && ` · github.com/${ext.updateRepo}`}
                   </div>
                   {ext.description && <div className="text-xs text-warm-500 mt-0.5">{ext.description}</div>}
                   {ext.error && <div className="text-2xs text-status-error mt-1 break-all">{ext.error}</div>}
+                  {ext.checkError && <div className="text-2xs text-status-warning mt-1 break-all">{t('extensions.checkFailed')}: {ext.checkError}</div>}
                 </div>
                 {!ext.removed && (
-                  <div className="flex items-center gap-1 mt-2 -ml-2">
+                  <div className="flex items-center gap-1 mt-2 -ml-2 flex-wrap">
                     <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => toggle(ext)}>
                       {ext.enabled ? t('extensions.disable') : t('extensions.enable')}
                     </button>
@@ -137,7 +161,21 @@ export default function ExtensionsSettingsPanel() {
                         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{t('extensions.settings')}
                       </button>
                     )}
-                    {canUpdate && (
+                    {canGithub && (ext.updateAvailable ? (
+                      <button type="button" className="btn-ghost text-xs text-accent" disabled={busy}
+                        onClick={() => run(() => updateFromGithub(ext.id), (r) => t('extensions.updatedTo').replace('{version}', (r as { version: string }).version))}>
+                        {t('extensions.updateTo').replace('{version}', ext.latestVersion ?? '')}
+                      </button>
+                    ) : (
+                      <button type="button" className="btn-ghost text-xs" disabled={busy}
+                        onClick={() => run(() => checkForUpdate(ext.id), (r) => {
+                          const c = r as { available: boolean; latest: string };
+                          return c.available ? t('extensions.newVersion').replace('{version}', c.latest) : t('extensions.upToDate');
+                        })}>
+                        {t('extensions.checkUpdate')}
+                      </button>
+                    ))}
+                    {canRecopy && (
                       <button type="button" className="btn-ghost text-xs" disabled={busy} title={t('extensions.update')} aria-label={t('extensions.update')}
                         onClick={() => run(() => updateExtension(ext.id), t('extensions.updatedMsg'))}>
                         <RefreshCw size={13} />
@@ -147,6 +185,12 @@ export default function ExtensionsSettingsPanel() {
                       onClick={() => remove(ext)}>
                       <Trash2 size={13} />
                     </button>
+                    {canGithub && (
+                      <label className="flex items-center gap-1 text-2xs text-warm-500 cursor-pointer ml-1">
+                        <input type="checkbox" checked={!!ext.autoUpdate} disabled={busy} onChange={() => toggleAutoUpdate(ext)} className="accent-accent" />
+                        {t('extensions.autoUpdate')}
+                      </label>
+                    )}
                   </div>
                 )}
               </div>

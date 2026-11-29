@@ -43,16 +43,20 @@ export interface ExtensionManifest {
     mcpTools?: boolean;
     settings?: SettingDecl[];
   };
+  /** Where updates come from: the latest GitHub Release of this repo ("owner/repo"). */
+  update?: { github: string };
 }
 
 /**
- * Where an installed extension came from, so "update" knows where to copy from again.
- * manual = dropped into the extensions folder by hand; folder = copied; link = loaded in place.
+ * Where an installed extension came from, so "update" knows where to fetch again.
+ * manual = dropped into the extensions folder by hand; folder = copied; link = loaded in place;
+ * github = a GitHub Release zip.
  */
 export type ExtensionSource =
   | { type: 'manual' }
   | { type: 'folder'; path: string }
-  | { type: 'link'; path: string };
+  | { type: 'link'; path: string }
+  | { type: 'github'; repo: string; version: string };
 
 export interface SessionInfo {
   id: string;

@@ -476,6 +476,11 @@ export function initDatabase(db: Database.Database): void {
     // UI-only: JSON array of primary tab keys hidden for this project. NULL = all visible.
     { table: 'projects', column: 'hidden_tabs', definition: 'TEXT' },
     { table: 'projects', column: 'is_svn_wc', definition: 'INTEGER DEFAULT 0' },
+    // Extension updates from GitHub Releases (v0.2.87). The extensions table shipped in v0.2.85.
+    { table: 'extensions', column: 'auto_update', definition: 'INTEGER NOT NULL DEFAULT 0' },
+    { table: 'extensions', column: 'latest_version', definition: 'TEXT' },
+    { table: 'extensions', column: 'checked_at', definition: 'TEXT' },
+    { table: 'extensions', column: 'check_error', definition: 'TEXT' },
     { table: 'projects', column: 'color', definition: 'TEXT' },
     { table: 'projects', column: 'sort_order', definition: 'INTEGER NOT NULL DEFAULT 0' },
     { table: 'personal_items', column: 'images', definition: 'TEXT' },

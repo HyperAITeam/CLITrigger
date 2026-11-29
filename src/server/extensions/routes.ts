@@ -1,9 +1,11 @@
 import { Router, type Request, type Response } from 'express';
 import { readManifest, isSafeRelative } from './manifest.js';
-import { InstallError, installFromFolder, uninstallExtension, updateExtension } from './install.js';
+import { InstallError, installFromFolder, installFromGithub, uninstallExtension, updateExtension } from './install.js';
+import { isNewer } from './github.js';
+import { applyUpdate, checkForUpdate, updateRepoFor } from './updates.js';
 import { getLoadedExtension, getLoadedExtensions } from './runtime.js';
 import { SettingsError, resolveSettings, updateSettings } from './settings.js';
-import { extensionLocation, getExtensionRow, getStoredSettings, listExtensionRows, setExtensionEnabled } from './store.js';
+import { extensionLocation, getExtensionRow, getStoredSettings, listExtensionRows, setAutoUpdate, setExtensionEnabled } from './store.js';
 import * as queries from '../db/queries.js';
 
 // /api/extensions — install, manage and configure runtime extensions.
@@ -42,6 +44,13 @@ function describe(id: string) {
     contributes: manifest?.contributes ?? {},
     installedAt: row.installedAt,
     updatedAt: row.updatedAt,
+    // GitHub Release updates (null repo = not updatable, e.g. a linked dev folder).
+    updateRepo: updateRepoFor(row),
+    latestVersion: row.latestVersion,
+    updateAvailable: !!(row.version && row.latestVersion && isNewer(row.latestVersion, row.version)),
+    autoUpdate: row.autoUpdate,
+    checkedAt: row.checkedAt,
+    checkError: row.checkError,
   };
 }
 
@@ -60,15 +69,43 @@ router.get('/extensions', (_req, res) => {
 });
 
 // { path, link? } — copy a local extension folder in, or link it (development).
-router.post('/extensions/install', (req: Request, res: Response) => {
+// { github: "owner/repo" } — install the latest GitHub Release zip.
+router.post('/extensions/install', async (req: Request, res: Response) => {
   try {
-    const { path: folder, link } = req.body ?? {};
-    if (typeof folder !== 'string' || !folder.trim()) { res.status(400).json({ error: 'expected { path }' }); return; }
-    const result = installFromFolder(folder.trim(), { link: !!link });
+    const { path: folder, link, github } = req.body ?? {};
+    let result;
+    if (typeof github === 'string' && github.trim()) result = await installFromGithub(github.trim());
+    else if (typeof folder === 'string' && folder.trim()) result = installFromFolder(folder.trim(), { link: !!link });
+    else { res.status(400).json({ error: 'expected { path } or { github: "owner/repo" }' }); return; }
     res.json({ installed: result.manifest.id, previousVersion: result.previousVersion, extension: describe(result.manifest.id) });
   } catch (err) {
     fail(res, err);
   }
+});
+
+router.post('/extensions/:id/check-update', async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const check = await checkForUpdate(req.params.id);
+    res.json({ ...check, extension: describe(req.params.id) });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+// Install the latest GitHub Release (applies on restart).
+router.post('/extensions/:id/github-update', async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const r = await applyUpdate(req.params.id);
+    res.json({ ...r, extension: describe(req.params.id) });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+router.put('/extensions/:id/auto-update', (req: Request<{ id: string }>, res: Response) => {
+  if (typeof req.body?.enabled !== 'boolean') { res.status(400).json({ error: 'expected { enabled: boolean }' }); return; }
+  if (!setAutoUpdate(req.params.id, req.body.enabled)) { res.status(404).json({ error: 'Extension not installed' }); return; }
+  res.json({ extension: describe(req.params.id) });
 });
 
 router.post('/extensions/:id/update', (req: Request<{ id: string }>, res: Response) => {

@@ -3,11 +3,13 @@ import fs from 'fs';
 import path from 'path';
 import { readManifest } from './manifest.js';
 import { extensionDataDir, extensionsDir, getExtensionRow, deleteExtensionRow, upsertExtensionRow } from './store.js';
-import type { ExtensionManifest, ExtensionSource } from './types.js';
+import { downloadAsset, fetchLatestRelease } from './github.js';
+import { extractZip } from './zip.js';
+import { MANIFEST_FILE, type ExtensionManifest, type ExtensionSource } from './types.js';
 
-// Extensions are developed locally and added from a folder: either copied into
-// the extensions dir, or linked so CLITrigger loads the development folder in
-// place. There is deliberately no registry/archive install.
+// Extensions come from a local folder (copied in, or linked so the development
+// folder loads in place) or from the latest GitHub Release zip of a repo.
+// There is deliberately no npm/registry install.
 
 export class InstallError extends Error {}
 
@@ -73,6 +75,29 @@ export function installFromFolder(folder: string, opts: { link?: boolean } = {})
   }
 }
 
+/** A zip may hold the extension at its root or inside one top-level folder. */
+function packageRoot(dir: string): string {
+  if (fs.existsSync(path.join(dir, MANIFEST_FILE))) return dir;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  if (entries.length === 1 && entries[0].isDirectory()) return path.join(dir, entries[0].name);
+  return dir; // readManifest reports the missing manifest
+}
+
+/** Download the latest GitHub Release zip of `repo` and install it (replacing an existing copy). */
+export async function installFromGithub(repo: string): Promise<InstallResult & { version: string }> {
+  const fail = (err: unknown): never => { throw new InstallError(err instanceof Error ? err.message : String(err)); };
+  const release = await fetchLatestRelease(repo).catch(fail);
+  const zip = await downloadAsset(release.asset).catch(fail);
+  fs.mkdirSync(extensionsDir(), { recursive: true });
+  const staging = tmpDir('staging');
+  try {
+    try { extractZip(zip, staging); } catch (err) { fail(err); }
+    return { ...commitStaging(packageRoot(staging), { type: 'github', repo, version: release.version }), version: release.version };
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
+}
+
 /** Copy again from the recorded folder; a linked folder only needs its version re-read. */
 export function updateExtension(id: string): InstallResult {
   const row = getExtensionRow(id);
@@ -85,7 +110,7 @@ export function updateExtension(id: string): InstallResult {
       upsertExtensionRow(id, manifest.version, row.source);
       return { manifest, previousVersion: row.version };
     }
-    default: throw new InstallError('this extension was added by hand; add it again from its folder to update');
+    default: throw new InstallError('this extension has no folder to copy from (use Update for GitHub installs, or add it again from its folder)');
   }
 }
 

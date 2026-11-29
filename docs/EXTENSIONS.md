@@ -10,13 +10,22 @@ CLITrigger는 로컬에서 만든 **확장(extension)** 을 앱을 다시 빌드
 
 ## 추가하고 켜기
 
-1. **설정(왼쪽 아래) → 확장** 에서 확장 폴더의 절대 경로를 입력하고 **추가**
-   - 기본: 폴더를 CLITrigger 데이터 폴더 안으로 **복사**
+1. **설정(왼쪽 아래) → 확장** 에서 둘 중 하나로 추가
+   - **GitHub에서 설치**: `owner/repo` 를 입력하면 그 저장소의 **최신 Release** 에서 확장 `.zip` 을 받아 설치 (아래 "GitHub 릴리스와 업데이트")
+   - **폴더에서 추가**: 확장 폴더의 **전체 경로** 를 입력 — 기본은 CLITrigger 데이터 폴더 안으로 **복사**
    - **그 자리에서 불러오기** 를 체크하면 복사하지 않고 그 폴더를 바로 씀 — 확장을 개발할 때. 다시 빌드한 뒤 CLITrigger를 재시작하면 반영
 2. 새로 추가한 확장은 **꺼진 상태** 입니다. **켜기** 를 누르면 권한 경고를 확인받습니다.
 3. **CLITrigger를 다시 시작** 해야 적용됩니다 (켜기·끄기·추가·다시 가져오기·제거 모두). 데스크톱 앱은 화면의 **지금 다시 시작** 버튼을 쓰면 됩니다.
 
 [원래 폴더에서 다시 가져오기] 는 복사로 추가한 확장에만 있고, 복사해 온 원래 폴더에서 다시 복사합니다 (그 자리에서 불러오는 확장은 다시 빌드하고 재시작하면 됨). 제거할 때 "데이터도 삭제" 를 고르면 확장 데이터 폴더와 설정도 지웁니다.
+
+### GitHub 릴리스와 업데이트
+
+- 확장 저장소의 GitHub Release에 빌드한 확장 폴더를 **.zip** 으로 첨부합니다. CLITrigger는 `.zip` 중 이름에 `clitrigger` 가 들어간 것을, 없으면 `.zip` 이 하나뿐일 때 그것을 씁니다. zip 안에 최상위 폴더가 하나면 그 안을 확장 폴더로 봅니다.
+- 매니페스트에 `"update": { "github": "owner/repo" }` 를 넣으면, 폴더로 추가한 경우에도 그 저장소에서 업데이트를 확인합니다. GitHub에서 설치한 확장은 설치한 저장소에서 확인합니다. **그 자리에서 불러오는 확장은 업데이트 대상이 아닙니다.**
+- 버전은 Release 태그(`v` 제외)와 매니페스트 `version` 을 semver로 비교합니다.
+- 목록의 **업데이트 확인** / **vX로 업데이트** 버튼, 그리고 확장별 **자동 업데이트** 토글 (기본 꺼짐). 켜 두면 앱 시작 직후와 하루에 한 번 확인해 새 버전을 받아 둡니다. 모든 업데이트는 **재시작 후 적용** 됩니다.
+- 받을 때 GitHub가 알려주는 sha256 해시가 있으면 대조하고, github.com HTTPS 주소에서만 받습니다. zip 안의 경로 탈출(`../`)·심볼릭 링크는 거부합니다.
 
 확장 폴더 위치는 **DB 파일과 같은 폴더** 아래 `extensions/<id>/`, 데이터는 `extension-data/<id>/` 입니다 (데스크톱 앱: userData, npm CLI: `~/.clitrigger`, 개발 중: 저장소 루트). 환경변수 `CLITRIGGER_EXTENSIONS_HOME` 으로 기준 폴더를 바꿀 수 있습니다. 이 폴더에 확장 폴더를 직접 넣어도 다음 시작 때 목록에 나타납니다 (꺼진 상태).
 
@@ -62,6 +71,7 @@ my-extension/
 | `server`, `client` | 확장 폴더 안의 상대 경로. `../` 나 절대 경로는 거부 |
 | `contributes.sessionPanel` | 세션 창 패널. **현재 붙일 수 있는 자리는 Diff 자리 하나** (`replacesBuiltin: "diff"`) — 세션 창의 Diff 버튼·`Ctrl/⌘+Shift+D` 가 이 패널을 엽니다. 여러 확장이 선언하면 id 순으로 첫 번째만 쓰입니다 |
 | `contributes.settings` | 설정 항목 (아래) |
+| `update.github` | `"owner/repo"` — 업데이트를 받을 GitHub 저장소 (선택) |
 
 ## 서버 쪽 — `activate(ctx)`
 
@@ -133,7 +143,10 @@ export function activate(ctx) {
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/api/extensions` | 확장 목록과 상태 (`enabled`, `loaded`, `pendingRestart`, `error`) |
-| POST | `/api/extensions/install` | `{ path, link? }` — 폴더 추가 |
+| POST | `/api/extensions/install` | `{ path, link? }` — 폴더 추가 · `{ github: "owner/repo" }` — 최신 Release 설치 |
+| POST | `/api/extensions/:id/check-update` | 최신 Release 확인 (`{ current, latest, available }`) |
+| POST | `/api/extensions/:id/github-update` | 최신 Release로 업데이트 (재시작 후 적용) |
+| PUT | `/api/extensions/:id/auto-update` | `{ enabled }` — 자동 업데이트 켜기·끄기 |
 | POST | `/api/extensions/:id/enable` · `/disable` | 켜기·끄기 (재시작 후 적용) |
 | POST | `/api/extensions/:id/update` | 원래 폴더에서 다시 가져오기 |
 | DELETE | `/api/extensions/:id?purge=1` | 제거 (`purge=1`: 데이터·설정도) |
