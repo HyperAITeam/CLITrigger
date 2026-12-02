@@ -17,7 +17,11 @@ interface CacheEntry {
   timestamp: number;
 }
 
-const CACHE_TTL = 60_000; // 60 seconds
+// Every miss launches all CLIs (`--version`), and the new-tab menu asks on each
+// open — at 60s that probe burst landed right before the tab's own spawn. Install
+// state rarely changes mid-run (a new install needs a restart for PATH anyway);
+// ProjectHeader's refresh button forces a re-check.
+const CACHE_TTL = 10 * 60_000;
 const CHECK_TIMEOUT = 5_000; // 5 seconds
 const cache = new Map<string, CacheEntry>();
 
@@ -59,8 +63,8 @@ function checkTool(tool: string, command: string, isVcs = false): Promise<CliToo
       if (error) {
         // A timeout or non-zero exit is not proof the binary is missing: a
         // busy machine or a CLI mid-auto-update also fails here, and a false
-        // "not installed" gets cached for CACHE_TTL, blocking every session
-        // start until it expires. Only trust the PATH lookup for that verdict.
+        // "not installed" gets cached for CACHE_TTL, greying the CLI out in
+        // the new-tab menu until it expires. Only trust the PATH lookup for that verdict.
         resolve({ tool, installed: await isOnPath(command), version: null });
         return;
       }
