@@ -1,4 +1,6 @@
 import { execFile } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 import { maybeTriggerSync } from './model-sync.js';
 import type { CliTool } from './cli-adapters.js';
 import { getRawShellInfo } from './cli-adapters.js';
@@ -31,12 +33,20 @@ const VCS_TOOLS = [
   { tool: 'svn', command: 'svn' },
 ] as const;
 
-/** True when `command` resolves on PATH (`where` on Windows, `which` elsewhere). */
-function isOnPath(command: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const probe = process.platform === 'win32' ? 'where' : 'which';
-    execFile(probe, [command], { timeout: CHECK_TIMEOUT }, (error) => resolve(!error));
-  });
+/**
+ * True when `command` resolves on this process's PATH (with PATHEXT on
+ * Windows) — the lookup the spawning shell does, done in-process so it costs
+ * no process launch (seconds on PCs where antivirus/DLP stalls spawns).
+ */
+export async function isOnPath(command: string): Promise<boolean> {
+  const extensions = process.platform === 'win32'
+    ? (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)
+    : [''];
+  const candidates = (process.env.PATH || '').split(path.delimiter).filter(Boolean)
+    .flatMap((directory) => extensions.map((extension) => path.join(directory, command + extension)));
+  const found = await Promise.all(candidates.map((candidate) =>
+    fs.promises.access(candidate, fs.constants.X_OK).then(() => true, () => false)));
+  return found.includes(true);
 }
 
 function checkTool(tool: string, command: string, isVcs = false): Promise<CliToolStatus> {
@@ -83,11 +93,9 @@ function svnRequested(): boolean {
 }
 
 /**
- * Cached single-tool probe for pre-flight checks before spawning a CLI.
- * On Windows spawn uses shell:true, so a missing binary never fires ENOENT —
- * cmd.exe just exits 1 with a localized "not recognized" message. Probing
- * first turns that into an actionable error. Returns null for tools without
- * an installation probe (e.g. raw-shell).
+ * Cached single-tool probe (installed + version). Returns null for tools
+ * without an installation probe (e.g. raw-shell). The spawn pre-flight uses
+ * `isOnPath` instead — this one launches the CLI.
  */
 export async function getToolStatus(tool: string): Promise<CliToolStatus | null> {
   const entry = TOOLS.find((t) => t.tool === tool);

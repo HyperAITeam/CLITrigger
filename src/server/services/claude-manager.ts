@@ -6,7 +6,7 @@ import { createRequire } from 'module';
 import * as pty from 'node-pty';
 import treeKill from 'tree-kill';
 import { getAdapter, getShellAdapter, type CliAdapter, type CliTool, type CliMode, type SandboxMode } from './cli-adapters.js';
-import { getToolStatus } from './cli-status.js';
+import { isOnPath } from './cli-status.js';
 import { stripAnsi } from './pty-output-filter.js';
 
 export type ClaudeMode = CliMode;
@@ -127,14 +127,13 @@ export class ClaudeManager {
     // Pre-flight on Windows only: spawn goes through cmd.exe (shell:true), so
     // a missing CLI never fires ENOENT — cmd exits 1 with a localized (often
     // mojibake) message. POSIX already surfaces ENOENT via the 'error' event.
-    if (process.platform === 'win32') {
-      const status = await getToolStatus(tool);
-      if (status && !status.installed) {
-        throw new Error(
-          `${adapter.displayName} ('${adapter.command}') was not found on PATH. `
-          + `Install it first — or if it was installed after CLITrigger started, restart CLITrigger to pick up the updated PATH.`
-        );
-      }
+    // A PATH lookup, not `<cli> --version`: that probe launched a process before
+    // every AI start and was the lag users felt picking an AI for a new tab.
+    if (process.platform === 'win32' && tool !== 'raw-shell' && !(await isOnPath(adapter.command))) {
+      throw new Error(
+        `${adapter.displayName} ('${adapter.command}') was not found on PATH. `
+        + `Install it first — or if it was installed after CLITrigger started, restart CLITrigger to pick up the updated PATH.`
+      );
     }
 
     if (adapter.requiresTty || mode === 'interactive') {

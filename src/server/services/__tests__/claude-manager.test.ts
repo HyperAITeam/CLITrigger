@@ -31,7 +31,7 @@ describe('ClaudeManager', () => {
 
     it('rejects with an actionable message when the CLI is not installed', async () => {
       if (process.platform !== 'win32') return; // pre-flight is win32-only
-      vi.spyOn(cliStatus, 'getToolStatus').mockResolvedValue({ tool: 'antigravity', installed: false, version: null });
+      vi.spyOn(cliStatus, 'isOnPath').mockResolvedValue(false);
       const manager = new ClaudeManager();
       await expect(
         manager.startClaude(process.cwd(), 'hi', undefined, undefined, 'headless', 'antigravity')
