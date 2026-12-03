@@ -14,7 +14,7 @@
 // (host removes this tab from the group's tree).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Play, Send, ChevronDown, ChevronUp, Loader2, GitCompare, Clipboard, ListTodo } from 'lucide-react';
+import { AlertCircle, Play, RotateCcw, Send, ChevronDown, ChevronUp, Loader2, GitCompare, Clipboard, ListTodo } from 'lucide-react';
 import SessionTerminal from '../SessionTerminal';
 import ExtensionSessionPanel from '../../extensions/ExtensionSessionPanel';
 import DiffInstallGuide from '../../extensions/DiffInstallGuide';
@@ -121,6 +121,10 @@ export default function SessionPane({
   const fittedRef = useRef<{ cols: number; rows: number } | null>(null);
   const startInFlightRef = useRef(false);
   const lastIntentNonceRef = useRef(intentNonce);
+  // Whether the next start continues the last conversation. A ref, not the
+  // intent prop: the overlay's Start/Resume buttons choose per click, and a
+  // start deferred to handleFitted must keep that choice.
+  const resumeRef = useRef(intent === 'resume');
 
   // Initial-prompt pre-flight panel state. Populated when /start reports the
   // server is holding a prompt for review; cleared after Send/Skip/error.
@@ -163,7 +167,7 @@ export default function SessionPane({
       const result = await sessionsApi.startSession(
         session.id,
         dims,
-        intent === 'resume' ? { continueSession: true } : undefined,
+        resumeRef.current ? { continueSession: true } : undefined,
       );
       setPhase('subscribed');
       if (result.pendingInitialPrompt) {
@@ -181,7 +185,7 @@ export default function SessionPane({
     } finally {
       startInFlightRef.current = false;
     }
-  }, [session.id, intent]);
+  }, [session.id]);
 
   const togglePreview = useCallback(async () => {
     if (pendingPreviewOpen) {
@@ -236,6 +240,7 @@ export default function SessionPane({
     lastIntentNonceRef.current = intentNonce;
     const isStart = intent === 'start' || intent === 'resume';
     if (isStart && phase === 'replay-only' && session.status !== 'running') {
+      resumeRef.current = intent === 'resume';
       if (fittedRef.current) {
         void tryStart();
       } else {
@@ -244,7 +249,8 @@ export default function SessionPane({
     }
   }, [intentNonce, intent, phase, session.status, tryStart]);
 
-  const handleStartClick = useCallback(() => {
+  const handleStartClick = useCallback((resume: boolean) => {
+    resumeRef.current = resume;
     if (fittedRef.current) {
       void tryStart();
     } else {
@@ -315,19 +321,26 @@ export default function SessionPane({
       );
     }
     if (phase === 'replay-only') {
+      const buttonStyle: React.CSSProperties = {
+        display: 'flex', alignItems: 'center', gap: 8,
+        fontFamily: CMD_FONT, fontSize: 14, color: CMD.bright,
+        background: 'transparent', border: `1px solid ${CMD.separator}`,
+        padding: '10px 22px', borderRadius: 6, cursor: 'pointer',
+      };
+      // Same condition as the session list's Resume button.
+      const canResume = ['stopped', 'failed', 'completed'].includes(session.status) && !!session.resumable;
       return (
         <div style={overlayStyle}>
-          <button
-            onClick={handleStartClick}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              fontFamily: CMD_FONT, fontSize: 14, color: CMD.bright,
-              background: 'transparent', border: `1px solid ${CMD.separator}`,
-              padding: '10px 22px', borderRadius: 6, cursor: 'pointer',
-            }}
-          >
-            <Play size={16} /> {t('session.startInWindow') || 'Start'}
-          </button>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button onClick={() => handleStartClick(false)} style={buttonStyle}>
+              <Play size={16} /> {t('session.startInWindow') || 'Start'}
+            </button>
+            {canResume && (
+              <button onClick={() => handleStartClick(true)} style={buttonStyle} title={t('session.resumeHint')}>
+                <RotateCcw size={16} /> {t('session.resume')}
+              </button>
+            )}
+          </div>
         </div>
       );
     }
