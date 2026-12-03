@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { WorktreeManager } from '../worktree-manager.js';
 
@@ -64,6 +66,17 @@ describe('WorktreeManager', () => {
       expect(result).toMatch(/^feature\//);
       expect(result).toContain('add');
       expect(result).toContain('feature');
+    });
+  });
+
+  describe('isGitRepository', () => {
+    it('answers false for a folder with no .git anywhere above it', async () => {
+      const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'not-git-'));
+      expect(await manager.isGitRepository(directory)).toBe(false);
+    });
+
+    it('answers true for a subfolder of a git work tree', async () => {
+      expect(await manager.isGitRepository(path.join(process.cwd(), 'src', 'server'))).toBe(true);
     });
   });
 });

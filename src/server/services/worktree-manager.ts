@@ -45,6 +45,15 @@ export class WorktreeManager {
    * Check if a directory is inside a git repository.
    */
   async isGitRepository(dirPath: string): Promise<boolean> {
+    // No `.git` (folder or worktree file) here or in any parent → not a work
+    // tree, answered without launching git. SVN projects are re-checked on every
+    // project load, and each check was a git process (~0.15s, more on AV/DLP PCs).
+    let hasGitAncestor = false;
+    for (let dir = path.resolve(dirPath); !hasGitAncestor; dir = path.dirname(dir)) {
+      hasGitAncestor = await fs.promises.access(path.join(dir, '.git')).then(() => true, () => false);
+      if (path.dirname(dir) === dir) break;
+    }
+    if (!hasGitAncestor) return false;
     try {
       const git = createGit(dirPath);
       return await git.checkIsRepo();
