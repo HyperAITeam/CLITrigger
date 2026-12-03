@@ -31,14 +31,41 @@ export interface DetectorState {
   reason: string;
   /** A `title` rule matched at least once for this PTY (see AgentStateHints.title). */
   titleSeen: boolean;
+  /** The CLI reported its own state over OSC 7501 at least once; every other signal is then ignored. */
+  statusSeen?: boolean;
 }
 
 const OSC_TITLE = /\x1b\](?:0|2);([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
+// Program Status Protocol: `ESC ] 7501 ; state=<s>[:key=value…] ST`. Codex sends
+// it unasked; Claude Code only after the terminal answers its `?` probe.
+const OSC_PROGRAM_STATUS = /\x1b\]7501;([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
 
 function lastTitle(chunk: string): string | null {
   let title: string | null = null;
   for (const match of chunk.matchAll(OSC_TITLE)) title = match[1];
   return title;
+}
+
+/** The last state the program reported for itself (records with an `id` are its children). */
+function lastProgramStatus(chunk: string): string | null {
+  let state: string | null = null;
+  for (const match of chunk.matchAll(OSC_PROGRAM_STATUS)) {
+    const fields = new Map(match[1].split(':').map((field) => field.split('=', 2) as [string, string]));
+    if (!fields.has('id') && fields.get('state')) state = fields.get('state')!;
+  }
+  return state;
+}
+
+/**
+ * Our states describe whether a person is needed: a finished turn (`done`, or
+ * `idle` after work) waits for input like a dialog does, and `done` here is
+ * reserved for the process exiting.
+ */
+function fromProgramStatus(reported: string, prev: AgentState): AgentState | null {
+  if (reported === 'working') return 'working';
+  if (reported === 'blocked' || reported === 'done' || reported === 'error') return 'blocked';
+  if (reported === 'idle') return prev === 'working' || prev === 'blocked' ? 'blocked' : 'idle';
+  return null;
 }
 
 // ponytail: calibration knob; raise if the Ink renderer pauses >1s mid-turn and flaps working→blocked
@@ -50,8 +77,14 @@ export function initialState(hints: AgentStateHints | undefined, nowMs: number):
 }
 
 /** Pure transition. `chunk === null` is a quiet-timer tick. */
-export function step(prev: DetectorState, chunk: string | null, nowMs: number, hints: AgentStateHints): DetectorState {
+export function step(prev: DetectorState, chunk: string | null, nowMs: number, hints: AgentStateHints | undefined): DetectorState {
   if (prev.state === 'done') return prev;
+  const reported = chunk === null ? null : lastProgramStatus(chunk);
+  const fromReport = reported === null ? null : fromProgramStatus(reported, prev.state);
+  if (fromReport) {
+    return { ...prev, state: fromReport, reason: 'status', statusSeen: true, lastWorkingAt: fromReport === 'working' ? nowMs : prev.lastWorkingAt };
+  }
+  if (prev.statusSeen || !hints) return prev;
   if (chunk === null) {
     // Quiet timer only guesses for PTYs whose CLI never told us its turn boundaries.
     if (!prev.titleSeen && prev.state === 'working' && nowMs - prev.lastWorkingAt >= QUIET_MS) {
@@ -103,13 +136,14 @@ export class AgentStateTracker {
     return this.current.state;
   }
 
+  // No hints (Codex, shells): only OSC 7501 reports move the state.
   feed(chunk: string): void {
-    if (!this.hints) return;
     const data = this.carry + chunk;
     // ponytail: only an unterminated OSC tail is carried over; a real VT parser if titles still get lost
     const oscStart = data.lastIndexOf('\x1b]');
     const unterminated = oscStart !== -1 && !/\x07|\x1b\\/.test(data.slice(oscStart));
-    this.carry = unterminated ? data.slice(oscStart, oscStart + 256) : '';
+    // 4096 = the OSC 7501 size cap; titles are far shorter.
+    this.carry = unterminated ? data.slice(oscStart, oscStart + 4096) : '';
     this.apply(step(this.current, unterminated ? data.slice(0, oscStart) : data, Date.now(), this.hints));
   }
 
@@ -121,7 +155,7 @@ export class AgentStateTracker {
   private apply(next: DetectorState): void {
     const changed = next.state !== this.current.state;
     this.current = next;
-    if (next.state === 'working' && !next.titleSeen) this.armTimer();
+    if (next.state === 'working' && !next.titleSeen && !next.statusSeen) this.armTimer();
     else this.clearTimer();
     if (changed) this.onChange(next.state, next.reason);
   }

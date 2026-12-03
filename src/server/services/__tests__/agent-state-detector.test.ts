@@ -171,5 +171,32 @@ describe('agent-state-detector', () => {
       tracker.exit('stopped');
       expect(emits).toEqual(['done']);
     });
+
+    // Recorded from Codex 0.170 under ConPTY: it reports its state unasked.
+    it('follows OSC 7501 reports without hints; a finished turn waits for input', () => {
+      const emits: string[] = [];
+      const tracker = new AgentStateTracker(undefined, (s) => emits.push(s));
+      tracker.feed('\x1b]0;JustTest\x07\x1b]7501;state=idle:app=codex\x1b\\');
+      expect(tracker.state).toBe('idle');
+      tracker.feed('\x1b]7501;state=work');
+      tracker.feed('ing:app=codex\x1b\\\x1b]0;⠼ JustTest\x07');
+      tracker.feed('\x1b]7501;state=idle:app=codex\x1b\\');
+      expect(emits).toEqual(['idle', 'working', 'blocked']);
+    });
+
+    it('once a CLI reports over OSC 7501, titles and spinners no longer move the state', () => {
+      vi.useFakeTimers();
+      const tracker = new AgentStateTracker(hints, () => {});
+      tracker.feed('\x1b]7501;?\x07');
+      expect(tracker.state).toBe('idle');
+      tracker.feed('\x1b]7501;state=working:app=claude-code\x1b\\');
+      tracker.feed('\x1b]0;✳ name\x07Do you want to proceed?');
+      vi.advanceTimersByTime(QUIET_MS * 10);
+      expect(tracker.state).toBe('working');
+      tracker.feed('\x1b]7501;id=agent1:state=done\x1b\\');
+      expect(tracker.state).toBe('working');
+      tracker.feed('\x1b]7501;state=done:app=claude-code\x1b\\');
+      expect(tracker.state).toBe('blocked');
+    });
   });
 });
