@@ -103,6 +103,7 @@ describe('MCP endpoint', () => {
   it('lists all registered tools', async () => {
     const { client, transport } = makeClient(TOKEN);
     await client.connect(transport);
+    expect(client.getInstructions()).toContain('spawn_session');
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([
@@ -355,6 +356,7 @@ describe('MCP endpoint', () => {
       params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'codex', version: '0' } },
     });
     expect(init.result.protocolVersion).toBe('2025-06-18');
+    expect(init.result.instructions).toContain('spawn_session');
     const listed = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
     expect(listed.result.tools.some((tool: { name: string }) => tool.name === 'create_todo')).toBe(true);
     const called = await post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_projects', arguments: {} } });

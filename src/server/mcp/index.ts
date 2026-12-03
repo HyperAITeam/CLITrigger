@@ -77,12 +77,26 @@ function slimVaultFiles(data: unknown, prefix: string) {
     : { files, total: files.length };
 }
 
+// Server-wide guidance clients put in the agent's context: which tool fits a
+// request, and the sub-session loop. Per-tool details stay in descriptions.
+const INSTRUCTIONS = `CLITrigger는 프로젝트마다 CLI 에이전트(Claude·Codex·Antigravity)를 띄워 작업을 실행하는 앱입니다.
+
+도구 고르기:
+- 실행할 일 → create_todo(격리된 git worktree에서 자율 실행) 후 start_todo. 계획·메모만 남길 때 → create_planner_item. 정해진 시각·주기 → create_schedule.
+- 사용자가 직접 대화할 터미널 → create_session. 에이전트가 일을 맡기고 결과를 받을 서브세션 → spawn_session.
+- project_id: CLITrigger 터미널 안이면 환경변수 CLITRIGGER_PROJECT_ID, 아니면 list_projects에서 path가 현재 디렉터리(또는 그 상위)인 프로젝트.
+
+서브세션: spawn_session → wait_session_state(state='blocked') → read_session_reply(Claude) 또는 read_session_output → 후속 지시는 send_session_input(submit=true) 다음 다시 wait → 끝나면 stop_session.
+- 서브세션은 이 대화를 모릅니다. prompt에 목표, 고칠 파일, 지킬 점, 완료 조건을 적어 그것만 읽고 일할 수 있게 쓰세요.
+- 작업이나 서브세션을 여러 개 띄우기 전에 get_usage로 사용량 한도를 확인하세요.
+- 병합은 MCP로 하지 않습니다. 사용자가 CLITrigger에서 검토하고 병합합니다.`;
+
 function buildServer(baseUrl: string): McpServer {
   const token = getSetting('mcp.token') || '';
   // Version of the MCP tool interface, independent of the app version.
   const server = new McpServer(
     { name: 'clitrigger', version: '1.0.0' },
-    { capabilities: { extensions: { [TASKS_EXTENSION]: {} } } },
+    { capabilities: { extensions: { [TASKS_EXTENSION]: {} } }, instructions: INSTRUCTIONS },
   );
   registerTaskHandlers(server);
 
