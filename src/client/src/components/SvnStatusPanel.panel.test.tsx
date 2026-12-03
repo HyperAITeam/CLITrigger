@@ -103,6 +103,38 @@ describe('SvnStatusPanel changelist drop', () => {
   });
 });
 
+describe('SvnStatusPanel file tree', () => {
+  const twoChangelists = (): SvnStatusResult => ({
+    ...status([]),
+    files: [
+      { path: 'src/a.ts', index: ' ', working_dir: 'M', changelist: 'work' },
+      { path: 'src/b.ts', index: ' ', working_dir: 'M' },
+    ],
+  });
+
+  it('collapses a folder only in the section it was clicked in', async () => {
+    vi.mocked(svnApi.getSvnStatus).mockResolvedValue(twoChangelists());
+    renderPanel('tree');
+    await screen.findByTitle('src/a.ts');
+    const [workSrc] = screen.getAllByTitle('src');
+    fireEvent.click(workSrc.parentElement!);
+    expect(screen.queryByTitle('src/a.ts')).toBeNull();
+    expect(screen.getByTitle('src/b.ts')).toBeTruthy();
+  });
+
+  it('keeps the row menu 8px inside the viewport and closes it on Escape', async () => {
+    vi.mocked(svnApi.getSvnStatus).mockResolvedValue(twoChangelists());
+    renderPanel('menu');
+    fireEvent.contextMenu(await screen.findByTitle('src/b.ts'), { clientX: 2, clientY: 3 });
+    const revert = await screen.findByRole('button', { name: 'Revert' });
+    const menu = revert.parentElement!;
+    expect([menu.style.left, menu.style.top]).toEqual(['8px', '8px']);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Revert' })).toBeNull();
+  });
+});
+
 describe('SvnStatusPanel log', () => {
   it('does not refetch the files of the revision already shown', async () => {
     vi.mocked(svnApi.getSvnStatus).mockResolvedValue(status([]));

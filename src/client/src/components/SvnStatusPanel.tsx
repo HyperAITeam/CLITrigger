@@ -10,7 +10,7 @@ import { getCliStatus } from '../api/cli-status';
 import { useI18n } from '../i18n';
 import Modal from './Modal';
 import Button from './Button';
-import CursorContextMenu, { ctxMenuItemClass, CtxMenuSeparator } from './CursorContextMenu';
+import CursorContextMenu, { ctxMenuDangerItemClass, ctxMenuItemClass, CtxMenuSeparator } from './CursorContextMenu';
 import { AnchoredPopover } from './AnchoredPopover';
 import { CommitDiffViewer, CommitFileList } from './DiffViewer';
 import SvnExternalsEditor from './SvnExternalsEditor';
@@ -1286,7 +1286,8 @@ const FileRow = memo(function FileRow({ file, indent, showDir, selected, active,
   );
 });
 
-function DirNode({ node, depth, collapsed, onToggleCollapse, selectedFiles, activeFile, fileProps, onDirContextMenu }: {
+function DirNode({ scope, node, depth, collapsed, onToggleCollapse, selectedFiles, activeFile, fileProps, onDirContextMenu }: {
+  scope: string;             // section key: the same folder can sit in two changelists
   node: DirTree;
   depth: number;
   collapsed: Set<string>;
@@ -1297,14 +1298,15 @@ function DirNode({ node, depth, collapsed, onToggleCollapse, selectedFiles, acti
   onDirContextMenu: (e: React.MouseEvent, node: DirTree) => void;
 }) {
   const { t } = useI18n();
-  const isCollapsed = collapsed.has(node.path);
+  const collapseKey = `${scope}/${node.path}`;
+  const isCollapsed = collapsed.has(collapseKey);
   const countLabel = node.dirCount > 0
     ? t('svn.dirFileCount').replace('{d}', String(node.dirCount)).replace('{f}', String(node.fileCount))
     : t('svn.fileCount').replace('{f}', String(node.fileCount));
   return (
     <>
       <div
-        onClick={() => onToggleCollapse(node.path)}
+        onClick={() => onToggleCollapse(collapseKey)}
         onContextMenu={(e) => onDirContextMenu(e, node)}
         style={{ paddingLeft: 12 + depth * 14 }}
         className="flex items-center gap-1 pr-3 py-1.5 cursor-pointer text-xs hover:bg-warm-50/50 select-none"
@@ -1319,7 +1321,7 @@ function DirNode({ node, depth, collapsed, onToggleCollapse, selectedFiles, acti
       {!isCollapsed && (
         <>
           {node.dirs.map((d) => (
-            <DirNode key={d.path} node={d} depth={depth + 1} collapsed={collapsed} onToggleCollapse={onToggleCollapse} selectedFiles={selectedFiles} activeFile={activeFile} fileProps={fileProps} onDirContextMenu={onDirContextMenu} />
+            <DirNode key={d.path} scope={scope} node={d} depth={depth + 1} collapsed={collapsed} onToggleCollapse={onToggleCollapse} selectedFiles={selectedFiles} activeFile={activeFile} fileProps={fileProps} onDirContextMenu={onDirContextMenu} />
           ))}
           {node.files.map((f) => (
             <FileRow key={f.path} file={f} indent={depth + 1} selected={selectedFiles.has(f.path)} active={activeFile === f.path} shared={fileProps} />
@@ -1451,7 +1453,7 @@ const FileListBody = memo(function FileListBody({
               {!isCollapsed && (tree ? (
                 <>
                   {tree.dirs.map((d) => (
-                    <DirNode key={d.path} node={d} depth={1} collapsed={collapsed} onToggleCollapse={onToggleCollapse} selectedFiles={selectedFiles} activeFile={activeFile} fileProps={fileProps} onDirContextMenu={(e, n) => onGroupContextMenu(e, n.path, collectFiles(n), n.path)} />
+                    <DirNode key={d.path} scope={sec.key} node={d} depth={1} collapsed={collapsed} onToggleCollapse={onToggleCollapse} selectedFiles={selectedFiles} activeFile={activeFile} fileProps={fileProps} onDirContextMenu={(e, n) => onGroupContextMenu(e, n.path, collectFiles(n), n.path)} />
                   ))}
                   {tree.files.map((f) => (
                     <FileRow key={f.path} file={f} indent={1} selected={selectedFiles.has(f.path)} active={activeFile === f.path} shared={fileProps} />
@@ -1898,8 +1900,6 @@ function FileContextMenu(props: {
   onProperties: (path: string) => void;
 }) {
   const { t } = useI18n();
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x: props.x, y: props.y });
 
   // Group target (folder / changelist) = every file under it. File target =
   // the selected set if this row is part of it, otherwise just this row.
@@ -1928,44 +1928,19 @@ function FileContextMenu(props: {
   const clable = targets.filter((f) => charOf(f) !== '?').map((f) => f.path);
   const inChangelist = targets.filter((f) => f.changelist).map((f) => f.path);
 
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) props.onClose();
-    };
-    const onScroll = () => props.onClose();
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('scroll', onScroll, true);
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('scroll', onScroll, true); };
-  }, [props]);
-
-  // Clamp into viewport.
-  useEffect(() => {
-    if (!menuRef.current) return;
-    const r = menuRef.current.getBoundingClientRect();
-    let { x, y } = { x: props.x, y: props.y };
-    if (x + r.width > window.innerWidth) x = window.innerWidth - r.width - 8;
-    if (y + r.height > window.innerHeight) y = window.innerHeight - r.height - 8;
-    setPos({ x, y });
-  }, [props.x, props.y]);
-
   const count = targets.length;
   const suffix = count > 1 ? ` (${count})` : '';
 
-  const Item = ({ label, onClick, danger }: { label: string; onClick: () => void; danger?: boolean }) => (
-    <button
-      className={`w-full text-left px-3 py-1.5 text-xs hover:bg-theme-hover transition-colors ${danger ? 'text-status-error' : 'text-theme-text'}`}
-      onClick={() => { onClick(); props.onClose(); }}
-    >
+  // A plain function, not a component: a component defined in render remounts
+  // every item on each render. CursorContextMenu closes after any click inside.
+  const item = (label: string, onClick: () => void, danger = false) => (
+    <button key={label} className={danger ? ctxMenuDangerItemClass : ctxMenuItemClass} onClick={onClick}>
       {label}
     </button>
   );
 
-  return createPortal(
-    <div
-      ref={menuRef}
-      className="fixed z-tooltip bg-theme-card border border-warm-200 dark:border-warm-700 rounded-lg shadow-elevated py-1 min-w-[200px]"
-      style={{ left: pos.x, top: pos.y }}
-    >
+  return (
+    <CursorContextMenu x={props.x} y={props.y} onClose={props.onClose}>
       {groupLabel !== null && (
         <div className="px-3 py-1.5 border-b border-warm-100 dark:border-warm-700 truncate" title={groupLabel}>
           <span className="text-xs font-semibold text-warm-700">{groupLabel}</span>
@@ -1974,44 +1949,35 @@ function FileContextMenu(props: {
       )}
       {clName !== undefined && (
         <>
-          <Item label={t('svn.renameChangelist')} onClick={() => props.onRenameChangelist(clName, targets.map((f) => f.path))} />
-          {targets.length === 0 && (
-            <Item label={t('svn.deleteChangelist')} danger onClick={() => props.onDeleteChangelist(clName)} />
-          )}
+          {item(t('svn.renameChangelist'), () => props.onRenameChangelist(clName, targets.map((f) => f.path)))}
+          {targets.length === 0 && item(t('svn.deleteChangelist'), () => props.onDeleteChangelist(clName), true)}
         </>
       )}
-      {singleFile && <Item label={t('svn.viewDiff')} onClick={() => props.onViewDiff(singleFile.path)} />}
-      {propsPath !== null && (
-        <Item label={t('svn.properties')} onClick={() => props.onProperties(propsPath)} />
-      )}
-      {addable.length > 0 && <Item label={`${t('svn.add')}${suffix}`} onClick={() => props.onAdd(addable)} />}
-      {revertable.length > 0 && <Item label={`${t('svn.revert')}${suffix}`} onClick={() => props.onRevert(revertable)} />}
-      {deletable.length > 0 && <Item label={`${t('svn.delete')}${suffix}`} danger onClick={() => props.onDelete(deletable)} />}
+      {singleFile && item(t('svn.viewDiff'), () => props.onViewDiff(singleFile.path))}
+      {propsPath !== null && item(t('svn.properties'), () => props.onProperties(propsPath))}
+      {addable.length > 0 && item(`${t('svn.add')}${suffix}`, () => props.onAdd(addable))}
+      {revertable.length > 0 && item(`${t('svn.revert')}${suffix}`, () => props.onRevert(revertable))}
+      {deletable.length > 0 && item(`${t('svn.delete')}${suffix}`, () => props.onDelete(deletable), true)}
       {resolvable.length > 0 && (
         <>
-          <div className="border-t border-warm-100 dark:border-warm-700 my-1" />
+          <CtxMenuSeparator />
           <div className="px-3 py-1 text-[10px] font-semibold text-warm-400 uppercase tracking-wider">{t('svn.resolve')}</div>
-          <Item label={t('svn.resolveWorking')} onClick={() => props.onResolve(resolvable, 'working')} />
-          <Item label={t('svn.resolveMine')} onClick={() => props.onResolve(resolvable, 'mine-full')} />
-          <Item label={t('svn.resolveTheirs')} onClick={() => props.onResolve(resolvable, 'theirs-full')} />
-          <Item label={t('svn.resolveBase')} onClick={() => props.onResolve(resolvable, 'base')} />
+          {item(t('svn.resolveWorking'), () => props.onResolve(resolvable, 'working'))}
+          {item(t('svn.resolveMine'), () => props.onResolve(resolvable, 'mine-full'))}
+          {item(t('svn.resolveTheirs'), () => props.onResolve(resolvable, 'theirs-full'))}
+          {item(t('svn.resolveBase'), () => props.onResolve(resolvable, 'base'))}
         </>
       )}
       {clable.length > 0 && (
         <>
-          <div className="border-t border-warm-100 dark:border-warm-700 my-1" />
+          <CtxMenuSeparator />
           <div className="px-3 py-1 text-[10px] font-semibold text-warm-400 uppercase tracking-wider">{t('svn.moveToChangelist')}</div>
-          {inChangelist.length > 0 && (
-            <Item label={`${t('svn.changelistDefault')}${suffix}`} onClick={() => props.onChangelist(null, inChangelist)} />
-          )}
-          {props.changelists.filter((name) => name !== clName).map((name) => (
-            <Item key={name} label={`${name}${suffix}`} onClick={() => props.onChangelist(name, clable)} />
-          ))}
-          <Item label={t('svn.newChangelist')} onClick={() => props.onNewChangelist(clable)} />
+          {inChangelist.length > 0 && item(`${t('svn.changelistDefault')}${suffix}`, () => props.onChangelist(null, inChangelist))}
+          {props.changelists.filter((name) => name !== clName).map((name) => item(`${name}${suffix}`, () => props.onChangelist(name, clable)))}
+          {item(t('svn.newChangelist'), () => props.onNewChangelist(clable))}
         </>
       )}
-    </div>,
-    document.body
+    </CursorContextMenu>
   );
 }
 
