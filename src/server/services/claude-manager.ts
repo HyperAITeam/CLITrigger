@@ -7,6 +7,7 @@ import * as pty from 'node-pty';
 import treeKill from 'tree-kill';
 import { getAdapter, getShellAdapter, type CliAdapter, type CliTool, type CliMode, type SandboxMode } from './cli-adapters.js';
 import { isOnPath } from './cli-status.js';
+import { ensureClaudeFolderTrust } from '../lib/claude-trust.js';
 import { stripAnsi } from './pty-output-filter.js';
 
 export type ClaudeMode = CliMode;
@@ -135,6 +136,9 @@ export class ClaudeManager {
         + `Install it first — or if it was installed after CLITrigger started, restart CLITrigger to pick up the updated PATH.`
       );
     }
+
+    // Headless --print never shows the folder-trust dialog; the interactive TUI does.
+    if (tool === 'claude' && mode === 'interactive') await ensureClaudeFolderTrust(worktreePath);
 
     if (adapter.requiresTty || mode === 'interactive') {
       // Empty prompt (sessions stash the real prompt in pendingInitialPrompts and
