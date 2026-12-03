@@ -479,7 +479,7 @@ export default function StackView({
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={groupActions.onReDockGroup}
                 aria-label="redock"
-                title={t('session.popout.redock') || 'Re-dock to main window'}
+                title={`${t('session.popout.redock') || 'Re-dock to main window'} (Ctrl+Shift+O)`}
                 style={groupBtnStyle}
               >
                 <ExternalLink size={14} style={{ transform: 'scaleX(-1)' }} />

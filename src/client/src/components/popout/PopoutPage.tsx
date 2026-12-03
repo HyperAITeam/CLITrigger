@@ -812,6 +812,22 @@ export default function PopoutPage({ sendMessage, subscribeBinary, onEvent }: Po
     setTimeout(() => window.close(), 50);
   }, [popoutId, projectId]);
 
+  // Ctrl+Shift+O (Cmd+Shift+O on Mac) re-docks: the same combo that popped the
+  // group out. On window, not a wrapper, since this whole window is the group.
+  // SessionTerminal swallows the combo, so the PTY never sees it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+      const mod = isMac ? e.metaKey : e.ctrlKey;
+      const otherMod = isMac ? e.ctrlKey : e.metaKey;
+      if (!mod || otherMod || e.altKey || !e.shiftKey || e.key.toLowerCase() !== 'o') return;
+      e.preventDefault();
+      handleReDock();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleReDock]);
+
   // Close (X): terminate this window's sessions and close, rather than docking
   // the group back to main (that's Re-dock's job). Confirms first if anything
   // is still running, mirroring handleTabClose / the main window's close.
@@ -946,7 +962,7 @@ export default function PopoutPage({ sendMessage, subscribeBinary, onEvent }: Po
           onClick={handleReDock}
           style={chromeBtnStyle}
           aria-label="redock"
-          title={t('session.popout.redock') || 'Re-dock to main window'}
+          title={`${t('session.popout.redock') || 'Re-dock to main window'} (Ctrl+Shift+O)`}
         >
           <ExternalLink size={14} style={{ transform: 'scaleX(-1)' }} />
           <span style={{ marginLeft: 4 }}>{t('session.popout.redockShort') || 'Re-dock'}</span>
