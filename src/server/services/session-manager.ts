@@ -18,6 +18,8 @@ const RAW_DB_CAP_BYTES = 2 * 1024 * 1024;
 // last trim — trimming on every flush scanned the whole per-session chunk
 // table every ≤100ms and blocked the event loop under heavy TUI output.
 const RAW_TRIM_EVERY_BYTES = 256 * 1024;
+// ponytail: calibration knob; how long a submitted prompt may take to show `working` before a wait stops expecting a new turn
+const TURN_START_GRACE_MS = 10_000;
 
 export class SessionManager {
   // Per-session pending-flush callback so we can drain the byte buffer when
@@ -53,8 +55,26 @@ export class SessionManager {
   // a restart replaces the entry.
   private agentTrackers: Map<string, AgentStateTracker> = new Map();
 
+  // sessionId → when a prompt was submitted over REST whose turn has not shown
+  // `working` yet. Until it does, the agent state still describes the previous
+  // turn, so a wait for `blocked` must not match it.
+  private turnPendingSince: Map<string, number> = new Map();
+
   getAgentState(sessionId: string): AgentState {
     return this.agentTrackers.get(sessionId)?.state ?? 'unknown';
+  }
+
+  noteSubmittedInput(sessionId: string): void {
+    this.turnPendingSince.set(sessionId, Date.now());
+  }
+
+  /** Remaining grace for a submitted prompt's turn to start, 0 when none is pending. */
+  private turnStartGraceLeft(sessionId: string): number {
+    const since = this.turnPendingSince.get(sessionId);
+    if (since === undefined) return 0;
+    const left = since + TURN_START_GRACE_MS - Date.now();
+    if (left <= 0) this.turnPendingSince.delete(sessionId);
+    return Math.max(0, left);
   }
 
   /**
@@ -107,23 +127,32 @@ export class SessionManager {
       };
     };
     const now = snapshot();
-    if (now.matched || now.status !== 'running') return Promise.resolve(now);
+    // Right after a submitted prompt the state is still the previous turn's,
+    // so wait for the new turn to show `working` first. A prompt that starts
+    // no turn (or a CLI whose state can't be seen) ends the wait at the grace.
+    const graceLeft = target === 'done' ? 0 : this.turnStartGraceLeft(sessionId);
+    if ((now.matched && graceLeft === 0) || now.status !== 'running') return Promise.resolve(now);
 
     return new Promise((resolve) => {
+      let awaitingTurn = graceLeft > 0;
       const finish = (): void => {
         clearTimeout(timer);
+        clearTimeout(graceTimer);
         broadcaster.off('session:agent-state', onState);
         broadcaster.off('session:status-changed', onStatus);
         resolve(snapshot());
       };
       const onState = (e: { sessionId: string; state: AgentState }): void => {
-        if (e.sessionId === sessionId && e.state === target) finish();
+        if (e.sessionId !== sessionId) return;
+        if (e.state === 'working') awaitingTurn = false;
+        else if (e.state === target && !awaitingTurn) finish();
       };
       const onStatus = (e: { sessionId: string; status: string }): void => {
         if (e.sessionId === sessionId && e.status !== 'running') finish();
       };
       // ponytail: no res.close handling; an abandoned waiter is freed by the ≤10min route timeout cap
       const timer = setTimeout(finish, timeoutMs);
+      const graceTimer = awaitingTurn ? setTimeout(() => { if (awaitingTurn) finish(); }, graceLeft) : undefined;
       broadcaster.on('session:agent-state', onState);
       broadcaster.on('session:status-changed', onStatus);
     });
@@ -144,9 +173,11 @@ export class SessionManager {
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const tracker = new AgentStateTracker(hints, (state, reason) => {
+      if (state === 'working') this.turnPendingSince.delete(sessionId);
       broadcaster.broadcast({ type: 'session:agent-state', projectId, sessionId, state, reason });
     });
     this.agentTrackers.set(sessionId, tracker);
+    this.turnPendingSince.delete(sessionId);
 
     const flush = (): void => {
       if (timer) { clearTimeout(timer); timer = null; }

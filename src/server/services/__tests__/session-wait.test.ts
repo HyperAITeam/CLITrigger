@@ -62,6 +62,42 @@ describe('sessionManager.waitForAgentState', () => {
     await expect(promise).resolves.toEqual({ matched: false, status: 'running', agent_state: 'working' });
   });
 
+  it('after a submitted prompt, ignores the previous turn\'s blocked until the new turn works', async () => {
+    const id = queries.createSession(queries.getSessionById(runningId)!.project_id, 'submitted').id;
+    queries.updateSessionStatus(id, 'running');
+    const spy = vi.spyOn(sessionManager, 'getAgentState').mockReturnValue('blocked');
+    sessionManager.noteSubmittedInput(id);
+    let settled = false;
+    const promise = sessionManager.waitForAgentState(id, 'blocked', 5_000).then((r) => { settled = true; return r; });
+
+    broadcaster.broadcast({ type: 'session:agent-state', sessionId: id, state: 'blocked' });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    spy.mockReturnValue('working');
+    broadcaster.broadcast({ type: 'session:agent-state', sessionId: id, state: 'working' });
+    spy.mockReturnValue('blocked');
+    broadcaster.broadcast({ type: 'session:agent-state', sessionId: id, state: 'blocked' });
+    await expect(promise).resolves.toEqual({ matched: true, status: 'running', agent_state: 'blocked' });
+  });
+
+  it('a submitted prompt that starts no turn ends the wait after the grace', async () => {
+    vi.useFakeTimers();
+    const id = queries.createSession(queries.getSessionById(runningId)!.project_id, 'no-turn').id;
+    queries.updateSessionStatus(id, 'running');
+    vi.spyOn(sessionManager, 'getAgentState').mockReturnValue('blocked');
+    sessionManager.noteSubmittedInput(id);
+    let settled = false;
+    const promise = sessionManager.waitForAgentState(id, 'blocked', 60_000).then((r) => { settled = true; return r; });
+
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await expect(promise).resolves.toEqual({ matched: true, status: 'running', agent_state: 'blocked' });
+    // The expired submit no longer delays later waits.
+    await expect(sessionManager.waitForAgentState(id, 'blocked', 60_000)).resolves.toMatchObject({ matched: true });
+  });
+
   it('resolves early when the process leaves running', async () => {
     vi.spyOn(sessionManager, 'getAgentState').mockReturnValue('working');
     const promise = sessionManager.waitForAgentState(runningId, 'blocked', 5_000);

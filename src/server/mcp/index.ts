@@ -635,7 +635,7 @@ function buildServer(baseUrl: string): McpServer {
     'wait_session_state',
     {
       description:
-        '세션의 agent_state가 지정 상태가 될 때까지(또는 프로세스가 끝날 때까지) 대기합니다. 결과는 { matched, status, agent_state }입니다. MCP tasks를 지원하는 클라이언트에서는 백그라운드 작업으로 실행되어 timeout_ms(기본 30분, 최대 60분) 동안 기다리므로 한 번만 호출하면 됩니다. 그 밖의 클라이언트에서는 timeout_ms 기본 55000, 최대 600000이고, 타임아웃이어도 matched: false로 돌려주므로 matched가 true가 될 때까지 반복 호출하세요.',
+        '세션의 agent_state가 지정 상태가 될 때까지(또는 프로세스가 끝날 때까지) 대기합니다. send_session_input(submit=true) 직후에 부르면 그 입력으로 시작한 턴을 기다립니다(10초 안에 턴이 시작되지 않으면 현재 상태로 끝남). 결과는 { matched, status, agent_state }입니다. MCP tasks를 지원하는 클라이언트에서는 백그라운드 작업으로 실행되어 timeout_ms(기본 30분, 최대 60분) 동안 기다리므로 한 번만 호출하면 됩니다. 그 밖의 클라이언트에서는 timeout_ms 기본 55000, 최대 600000이고, 타임아웃이어도 matched: false로 돌려주므로 matched가 true가 될 때까지 반복 호출하세요.',
       inputSchema: z.object({
         session_id: z.string(),
         state: z.enum(['blocked', 'done', 'idle']),

@@ -439,6 +439,7 @@ router.post('/sessions/:id/input', (req: Request<{ id: string }>, res: Response)
     const submit = body.submit === true;
     const enter = getAdapter((session.cli_tool || 'claude') as CliTool).stdinSubmitSequence ?? '\r';
     sessionManager.writeTerminalInput(req.params.id, submit ? body.text + enter : body.text);
+    if (submit) sessionManager.noteSubmittedInput(req.params.id);
     if (body.text) queries.createSessionLog(req.params.id, 'input', body.text);
     res.json({ written: true, submitted: submit });
   } catch (err: unknown) {
