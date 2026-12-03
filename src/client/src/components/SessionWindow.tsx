@@ -745,9 +745,6 @@ export default function SessionWindow({
                 <button data-no-drag onMouseDown={(e) => e.stopPropagation()} onClick={() => api.applyLayoutPreset(group.id, 'grid')} style={closeBtnStyle} aria-label="grid-layout" title={t('session.layout.grid')}><Grid2X2 size={14} /></button>
               </>
             )}
-            <button data-no-drag onMouseDown={(e) => e.stopPropagation()} onClick={toggleMaximize} style={closeBtnStyle} aria-label="toggle-maximize" title={`${isMaximized ? t('session.restoreSize') : t('session.maximize')} · ${t('session.maximizeHint')}`}>
-              {isMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            </button>
             <button
               data-no-drag
               onMouseDown={(e) => e.stopPropagation()}
@@ -766,6 +763,9 @@ export default function SessionWindow({
               title={`${t('session.minimize') || 'Minimize'} (Ctrl+Shift+M)`}
             >
               <Minus size={14} />
+            </button>
+            <button data-no-drag onMouseDown={(e) => e.stopPropagation()} onClick={toggleMaximize} style={closeBtnStyle} aria-label="toggle-maximize" title={`${isMaximized ? t('session.restoreSize') : t('session.maximize')} · ${t('session.maximizeHint')}`}>
+              {isMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
             <button
               data-no-drag

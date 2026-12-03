@@ -935,6 +935,15 @@ export default function PopoutPage({ sendMessage, subscribeBinary, onEvent }: Po
         <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {groupLabel}
         </span>
+        <button
+          onClick={handleReDock}
+          style={chromeBtnStyle}
+          aria-label="redock"
+          title={`${t('session.popout.redock') || 'Re-dock to main window'} (Ctrl+Shift+O)`}
+        >
+          <ExternalLink size={14} style={{ transform: 'scaleX(-1)' }} />
+          <span style={{ marginLeft: 4 }}>{t('session.popout.redockShort') || 'Re-dock'}</span>
+        </button>
         {/* Frameless Electron popouts have no native titlebar buttons, so the
             bar carries its own minimize. Plain-web popups can't be minimized
             (no such API) — the button is hidden there. */}
@@ -958,15 +967,6 @@ export default function PopoutPage({ sendMessage, subscribeBinary, onEvent }: Po
             {isWindowMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
         )}
-        <button
-          onClick={handleReDock}
-          style={chromeBtnStyle}
-          aria-label="redock"
-          title={`${t('session.popout.redock') || 'Re-dock to main window'} (Ctrl+Shift+O)`}
-        >
-          <ExternalLink size={14} style={{ transform: 'scaleX(-1)' }} />
-          <span style={{ marginLeft: 4 }}>{t('session.popout.redockShort') || 'Re-dock'}</span>
-        </button>
         <button
           onClick={handleCloseWindow}
           style={chromeBtnStyle}

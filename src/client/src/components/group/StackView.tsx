@@ -456,11 +456,6 @@ export default function StackView({
                 </button>
               </>
             )}
-            {groupActions.onToggleMaximize && (
-              <button data-no-drag onMouseDown={(e) => e.stopPropagation()} onClick={groupActions.onToggleMaximize} aria-label="toggle-maximize" title={`${groupActions.isMaximized ? t('session.restoreSize') : t('session.maximize')} · ${t('session.maximizeHint')}`} style={groupBtnStyle}>
-                {groupActions.isMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              </button>
-            )}
             {groupActions.onPopOutGroup && (
               <button
                 data-no-drag
@@ -495,6 +490,11 @@ export default function StackView({
                 style={groupBtnStyle}
               >
                 <Minus size={14} />
+              </button>
+            )}
+            {groupActions.onToggleMaximize && (
+              <button data-no-drag onMouseDown={(e) => e.stopPropagation()} onClick={groupActions.onToggleMaximize} aria-label="toggle-maximize" title={`${groupActions.isMaximized ? t('session.restoreSize') : t('session.maximize')} · ${t('session.maximizeHint')}`} style={groupBtnStyle}>
+                {groupActions.isMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               </button>
             )}
             <button
