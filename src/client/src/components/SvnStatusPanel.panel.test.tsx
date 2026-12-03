@@ -7,6 +7,10 @@ vi.mock('../api/svn', () => ({
   getSvnStatus: vi.fn(),
   getSvnDiff: vi.fn(),
   findSvnJobToAttach: vi.fn(),
+  startSvnJob: vi.fn(),
+  waitSvnJob: vi.fn(),
+  getSvnLog: vi.fn(),
+  getSvnCommitFiles: vi.fn(),
 }));
 vi.mock('../api/cli-status', () => ({ getCliStatus: vi.fn(async () => []) }));
 
@@ -64,6 +68,60 @@ describe('SvnStatusPanel rescans', () => {
 
     remote.resolve({ ...status(['src/a.ts']), behind: 3 });
     expect(await screen.findByText('3 incoming change(s) on server')).toBeTruthy();
+  });
+});
+
+describe('SvnStatusPanel changelist drop', () => {
+  const sectionHeader = (label: string) => screen.getByText(label, { selector: 'span.font-bold' }).parentElement!;
+  const drop = (label: string, paths: string[]) => fireEvent.drop(sectionHeader(label), {
+    dataTransfer: { getData: (type: string) => (type === 'text/plain' ? JSON.stringify(paths) : '') },
+  });
+
+  it('skips files already in the target and says why a drop during a command does nothing', async () => {
+    vi.mocked(svnApi.getSvnStatus).mockResolvedValue({
+      ...status(['src/a.ts', 'src/b.ts']),
+      files: [
+        { path: 'src/a.ts', index: ' ', working_dir: 'M', changelist: 'work' },
+        { path: 'src/b.ts', index: ' ', working_dir: 'M' },
+      ],
+    });
+    vi.mocked(svnApi.startSvnJob).mockClear().mockResolvedValue('job-1');
+    vi.mocked(svnApi.waitSvnJob).mockReturnValue(new Promise(() => {}));
+    renderPanel('drop');
+    await screen.findByTitle('src/a.ts');
+
+    drop('work', ['src/a.ts']);
+    drop('Changes', ['src/b.ts']);
+    expect(svnApi.startSvnJob).not.toHaveBeenCalled();
+
+    drop('Changes', ['src/a.ts']);
+    expect(svnApi.startSvnJob).toHaveBeenCalledWith('drop', 'changelist', { name: null, files: ['src/a.ts'] });
+
+    drop('work', ['src/b.ts']);
+    expect(await screen.findByText('Another SVN command is still running on this working copy')).toBeTruthy();
+    expect(svnApi.startSvnJob).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SvnStatusPanel log', () => {
+  it('does not refetch the files of the revision already shown', async () => {
+    vi.mocked(svnApi.getSvnStatus).mockResolvedValue(status([]));
+    vi.mocked(svnApi.getSvnLog).mockResolvedValue({
+      commits: [{ hash: '12', parentHashes: [], refs: [], message: 'fix', author: 'me', date: '' }],
+      hasMore: false,
+    });
+    vi.mocked(svnApi.getSvnCommitFiles).mockClear().mockResolvedValue({ files: [{ path: 'src/a.ts', status: 'M' }] } as never);
+    renderPanel('log');
+    fireEvent.click(await screen.findByText('Show log'));
+    fireEvent.click(await screen.findByRole('button', { name: /Load log/ }));
+    const row = await screen.findByText('r12');
+    fireEvent.click(row);
+    await waitFor(() => expect(svnApi.getSvnCommitFiles).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+
+    fireEvent.click(row);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(svnApi.getSvnCommitFiles).toHaveBeenCalledTimes(1);
   });
 });
 

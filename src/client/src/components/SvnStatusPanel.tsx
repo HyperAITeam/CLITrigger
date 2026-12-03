@@ -337,7 +337,9 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
   }, []);
 
   const runCommand = async (kind: SvnJobKind, body: Record<string, unknown> = {}) => {
-    if (jobRef.current) return;
+    // Context menu, drag-and-drop and inline resolve stay clickable during a
+    // command; say why nothing happens instead of dropping the click silently.
+    if (jobRef.current) { setError(t('svn.busy')); return; }
     setError(null);
     setActionFlash(null);
     jobRef.current = {
@@ -474,7 +476,11 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
   // Clicking through revisions quickly: show the files of the last one clicked,
   // not of whichever request happened to return last.
   const selectedRevRef = useRef<string | null>(null);
+  // Re-clicking the revision already shown would re-run `svn log -v` on the
+  // server and close the open file diff.
+  const loadedRevRef = useRef<string | null>(null);
   const selectRevision = useCallback(async (rev: string) => {
+    if (rev === selectedRevRef.current && rev === loadedRevRef.current) return;
     selectedRevRef.current = rev;
     setSelectedRev(rev);
     setRevSelectedFile(null);
@@ -483,7 +489,10 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
     setRevFilesLoading(true);
     try {
       const r = await svnApi.getSvnCommitFiles(project.id, rev);
-      if (selectedRevRef.current === rev) setRevFiles(r.files);
+      if (selectedRevRef.current === rev) {
+        setRevFiles(r.files);
+        loadedRevRef.current = rev;
+      }
     } catch (err) {
       if (selectedRevRef.current === rev) setError(err instanceof Error ? err.message : 'Failed to load revision files');
     } finally {
@@ -723,7 +732,7 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
               autoFocus
               value={revInput}
               onChange={(e) => setRevInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') handleUpdateToRevision(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !busy) handleUpdateToRevision(); }}
               placeholder={t('svn.revisionPlaceholder')}
               className="w-full border border-warm-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-accent"
             />
@@ -760,7 +769,7 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
               autoFocus
               value={clNameInput}
               onChange={(e) => setClNameInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') handleNewChangelist(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !busy) handleNewChangelist(); }}
               placeholder={t('svn.changelistNamePlaceholder')}
               className="w-full border border-warm-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-accent"
             />
@@ -797,7 +806,7 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
               autoFocus
               value={renameInput}
               onChange={(e) => setRenameInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') handleRenameChangelist(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !busy) handleRenameChangelist(); }}
               placeholder={t('svn.changelistNamePlaceholder')}
               className="w-full border border-warm-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-accent"
             />
@@ -1583,12 +1592,15 @@ function ModificationsView(props: {
     if (sec.key === 'unversioned' || sec.key === 'missing') return;
     let paths: string[];
     try { paths = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
+    const target = sec.key.startsWith('cl:') ? sec.label : null;
     const byPath = new Map(props.statusFiles.map((f) => [f.path, f]));
+    // Files already in the target changelist are skipped: dropping a row back
+    // onto its own section would otherwise run a job and a full rescan.
     const files = paths.filter((p) => {
       const f = byPath.get(p);
-      return f && charOf(f) !== '?';
+      return f && charOf(f) !== '?' && (f.changelist ?? null) !== target;
     });
-    if (files.length) props.onChangelist(sec.key.startsWith('cl:') ? sec.label : null, files);
+    if (files.length) props.onChangelist(target, files);
   };
   const dropRef = useRef(dropOnSection);
   dropRef.current = dropOnSection;
