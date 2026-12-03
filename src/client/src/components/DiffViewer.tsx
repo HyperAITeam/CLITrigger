@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { WrapText } from 'lucide-react';
 import type { CommitFile } from '../api/projects';
 import { useI18n } from '../i18n';
@@ -80,7 +80,9 @@ export function CommitFileList({
   );
 }
 
-export function CommitDiffViewer({
+// Memoized: the SVN commit message box re-renders its whole panel on every
+// keystroke, and re-splitting a large diff each time made typing lag.
+export const CommitDiffViewer = memo(function CommitDiffViewer({
   diff,
   loading,
   selectedFile,
@@ -178,4 +180,4 @@ export function CommitDiffViewer({
       </div>
     </div>
   );
-}
+});
