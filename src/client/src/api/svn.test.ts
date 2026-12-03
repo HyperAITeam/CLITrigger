@@ -48,6 +48,18 @@ describe('svn jobs across a panel remount', () => {
     expect((await svn.findSvnJobToAttach('p1'))?.id).toBe('b-10');
   });
 
+  it('picks up a quick command 100ms after it starts, not after a full 500ms poll', async () => {
+    vi.useFakeTimers();
+    vi.mocked(get)
+      .mockResolvedValueOnce(state(job('b-3'), null))
+      .mockResolvedValue(state(null, job('b-3', { finishedAt: 'x', ok: true })));
+    let done = false;
+    const waiting = svn.waitSvnJob('p1', 'b-3').then((j) => { done = true; return j; });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(done).toBe(true);
+    expect(await waiting).toMatchObject({ id: 'b-3', ok: true });
+  });
+
   it('keeps polling through a transient failure and returns the finished job', async () => {
     vi.useFakeTimers();
     vi.mocked(get)

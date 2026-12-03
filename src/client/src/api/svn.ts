@@ -110,6 +110,9 @@ export function cancelSvnJob(id: string): Promise<{ ok: boolean }> {
 
 // Jobs this window started or watched whose result no panel has applied yet.
 const unconsumedJobs = new Set<string>();
+// Polls start fast and back off to JOB_POLL_MS: most commands (add, revert,
+// changelist) finish in ~0.1–0.2s, and a flat 500ms made each one wait 0.5s+.
+const JOB_POLL_FIRST_MS = 100;
 const JOB_POLL_MS = 500;
 const JOB_POLL_MAX_FAILURES = 10;
 
@@ -131,6 +134,7 @@ export async function waitSvnJob(
   opts: { signal?: AbortSignal; onProgress?: (job: SvnJob) => void } = {},
 ): Promise<SvnJob | null> {
   let failures = 0;
+  let delay = JOB_POLL_FIRST_MS;
   for (;;) {
     if (opts.signal?.aborted) return null;
     let state: { running: SvnJob | null; last: SvnJob | null };
@@ -151,7 +155,8 @@ export async function waitSvnJob(
       if (state.last?.id === jobId) return state.last;
       throw new Error('SVN command state was lost (server restarted?)');
     }
-    await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    delay = Math.min(delay * 2, JOB_POLL_MS);
   }
 }
 
