@@ -20,8 +20,11 @@ describe('svn-externals', () => {
 
   it('parses legacy path-first format and quoted paths', () => {
     expect(parseExternalsLine('third-party/skins -r148 http://svn.example.com/skinproj')).toMatchObject({
-      entry: { path: 'third-party/skins', url: 'http://svn.example.com/skinproj', peg: '', operative: '148' },
+      entry: { path: 'third-party/skins', url: 'http://svn.example.com/skinproj', peg: '148', operative: '148' },
     });
+    // Saved back in the new format it must still mean "the URL as it was at 148".
+    expect(serializeExternals(parseExternals('third-party/skins -r148 http://svn.example.com/skinproj')))
+      .toBe('-r148 http://svn.example.com/skinproj@148 third-party/skins');
     expect(parseExternalsLine('http://h/a@5 "My Dir"')).toMatchObject({
       entry: { path: 'My Dir', peg: '5' },
     });

@@ -67,9 +67,9 @@ export default function SvnExternalsEditor({ projectId, value, saving, onSave, o
     setFindingHead(true);
     setError(null);
     const next: Record<string, string> = {};
-    await Promise.all(rows.map(async ({ entry }) => {
-      const url = entry.url.trim();
-      if (!url) return;
+    // One request per distinct URL: several externals often point at the same repo path.
+    const urls = [...new Set(rows.map(({ entry }) => entry.url.trim()).filter(Boolean))];
+    await Promise.all(urls.map(async (url) => {
       try {
         next[url] = (await svnApi.getSvnUrlInfo(projectId, url)).revision;
       } catch (err) {

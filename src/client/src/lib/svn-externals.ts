@@ -61,6 +61,9 @@ export function parseExternalsLine(text: string): ExternalsLine {
     peg = url.slice(at + 1);
     url = url.slice(0, at);
   }
+  // Legacy `DIR -rN URL` pins the peg to N as well. Saved back in the new
+  // format, a bare `-rN URL` would look the URL up at HEAD instead.
+  if (!newFormat && !peg) peg = operative;
   return { kind: 'entry', entry: { path, url, peg: normalizeRev(peg), operative: normalizeRev(operative) } };
 }
 
