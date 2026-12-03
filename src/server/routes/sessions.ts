@@ -486,6 +486,27 @@ router.get('/sessions/:id/output', (req: Request<{ id: string }>, res: Response)
   }
 });
 
+// GET /api/sessions/:id/reply — the latest turn's reply text from the saved
+// Claude conversation: what the agent said, free of TUI repaint fragments.
+router.get('/sessions/:id/reply', async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const session = queries.getSessionById(req.params.id);
+    if (!session) {
+      res.status(404).json({ error: 'Session not found' });
+      return;
+    }
+    const text = await sessionManager.readClaudeReply(session);
+    if (text === null) {
+      res.status(404).json({ error: 'No saved Claude conversation for this session (non-Claude CLI, or no message yet) — use the terminal output instead' });
+      return;
+    }
+    res.json({ text, status: session.status, agent_state: sessionManager.getAgentState(session.id) });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    res.status(500).json({ error: message });
+  }
+});
+
 // GET /api/sessions/:id/wait?state=blocked|done|idle&timeout=120000 — long-poll
 // until the agent state matches (or the process ends / timeout). Always 200;
 // `matched: false` on timeout so the caller just loops.

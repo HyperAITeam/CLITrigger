@@ -7,7 +7,7 @@ import { AgentStateTracker, type AgentState, type AgentStateHints } from './agen
 import { broadcaster, encodeSessionFrame } from '../websocket/broadcaster.js';
 import { applyMemoryInjection, parseRawFilePaths, type MemoryInjectMode } from './memory-inject-hook.js';
 import { broadcastProjectStatus } from './project-status.js';
-import { hasClaudeConversation } from '../lib/claude-conversations.js';
+import { claudeConversationPath, hasClaudeConversation, readLastClaudeReply } from '../lib/claude-conversations.js';
 import { emitSessionStart } from '../extensions/runtime.js';
 import * as queries from '../db/queries.js';
 
@@ -75,6 +75,18 @@ export class SessionManager {
     const left = since + TURN_START_GRACE_MS - Date.now();
     if (left <= 0) this.turnPendingSince.delete(sessionId);
     return Math.max(0, left);
+  }
+
+  /**
+   * The text Claude wrote in this session's latest turn, read from its saved
+   * conversation. Null for non-Claude sessions and before the first message.
+   */
+  async readClaudeReply(session: queries.Session): Promise<string | null> {
+    const project = queries.getProjectById(session.project_id);
+    if (!project || (session.cli_tool || project.cli_tool || 'claude') !== 'claude' || !session.cli_session_id) return null;
+    // Same cwd rule as startSession: Claude keys the conversation by its cwd.
+    const cwd = session.use_worktree && project.is_git_repo && session.worktree_path ? session.worktree_path : project.path;
+    return readLastClaudeReply(claudeConversationPath(cwd, session.cli_session_id));
   }
 
   /**

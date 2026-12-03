@@ -542,7 +542,7 @@ function buildServer(baseUrl: string): McpServer {
     'spawn_session',
     {
       description:
-        "서브세션(별도의 CLITrigger 터미널 세션)을 띄워 prompt를 맡깁니다. 세션을 만들고 바로 시작하며, CLI가 준비되면 prompt를 자동으로 제출합니다. CLITrigger 터미널 안에서 실행 중이면 환경변수 CLITRIGGER_PROJECT_ID를 project_id로, CLITRIGGER_SESSION_ID를 parent_session_id로 주세요. 부모를 주면 UI에서 부모 세션 아래에 묶여 보입니다. cli_tool은 claude/codex/antigravity 중에서 골라 다른 CLI에 맡길 수 있습니다(생략 시 프로젝트 기본값). 서브세션은 이 대화를 모르므로 prompt만 읽고 작업할 수 있게 쓰세요. 결과는 wait_session_state(state='blocked')로 턴이 끝나길 기다린 뒤 read_session_output으로 읽고, 다 쓰면 stop_session으로 끕니다.",
+        "서브세션(별도의 CLITrigger 터미널 세션)을 띄워 prompt를 맡깁니다. 세션을 만들고 바로 시작하며, CLI가 준비되면 prompt를 자동으로 제출합니다. CLITrigger 터미널 안에서 실행 중이면 환경변수 CLITRIGGER_PROJECT_ID를 project_id로, CLITRIGGER_SESSION_ID를 parent_session_id로 주세요. 부모를 주면 UI에서 부모 세션 아래에 묶여 보입니다. cli_tool은 claude/codex/antigravity 중에서 골라 다른 CLI에 맡길 수 있습니다(생략 시 프로젝트 기본값). 서브세션은 이 대화를 모르므로 prompt만 읽고 작업할 수 있게 쓰세요. 결과는 wait_session_state(state='blocked')로 턴이 끝나길 기다린 뒤 read_session_reply(Claude) 또는 read_session_output(그 밖의 CLI)으로 읽고, 다 쓰면 stop_session으로 끕니다.",
       inputSchema: z.object({
         project_id: z.string(),
         prompt: z.string(),
@@ -619,6 +619,16 @@ function buildServer(baseUrl: string): McpServer {
       const suffix = query.toString();
       return run(() => callApi(baseUrl, token, 'GET', `/api/sessions/${session_id}/output${suffix ? `?${suffix}` : ''}`));
     },
+  );
+
+  server.registerTool(
+    'read_session_reply',
+    {
+      description:
+        'Claude 세션이 마지막 턴에 쓴 답변 텍스트를 저장된 대화 기록에서 읽습니다. 도구 호출·도구 출력·생각은 빠지고 화면 조각이 섞이지 않아 서브세션 결과를 읽기에 read_session_output보다 낫습니다. 결과는 { text, status, agent_state }이고, agent_state가 working이면 아직 쓰는 중입니다. Claude가 아닌 세션이나 첫 메시지 전에는 404이므로 read_session_output을 쓰세요.',
+      inputSchema: z.object({ session_id: z.string() }),
+    },
+    ({ session_id }) => run(() => callApi(baseUrl, token, 'GET', `/api/sessions/${session_id}/reply`)),
   );
 
   server.registerTool(
