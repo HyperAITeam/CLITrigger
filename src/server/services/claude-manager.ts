@@ -183,7 +183,7 @@ export class ClaudeManager {
           cols: ptyCols ?? 200,
           rows: ptyRows ?? 50,
           cwd,
-          env: { ...childEnv(), ...extraEnv },
+          env: { ...childEnv(), ...adapter.env, ...extraEnv },
         });
       } catch (err) {
         reject(new Error(
@@ -370,7 +370,7 @@ export class ClaudeManager {
           // prompt in argv, so they must never pass through cmd.exe.
           shell: process.platform === 'win32' && !adapter.spawnDirect,
           windowsHide: true,
-          env: childEnv(),
+          env: { ...childEnv(), ...adapter.env },
         });
       } catch (err) {
         reject(new Error(

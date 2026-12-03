@@ -190,6 +190,8 @@ export interface CliAdapter {
    * only treat '\r\n' as Enter; others need '\n'.
    */
   stdinSubmitSequence?: string;
+  /** Extra environment for every spawn of this CLI. */
+  env?: Record<string, string>;
   /**
    * Regexes the agent-state detector runs over stripped PTY output to tell
    * working (spinner) from blocked (dialog). Absent → state stays `unknown`.
@@ -298,6 +300,9 @@ const antigravityAdapter: CliAdapter = {
   // an Ink-based rewrite like Gemini's, so \r\n is the likely Enter sequence.
   // Confirm against a real `agy` session and adjust to '\r' if a lone CR submits.
   stdinSubmitSequence: '\r\n',
+  // Turns off the startup update check, so no update screen can take the
+  // auto-typed first prompt's Enter (the name is in agy.exe's strings).
+  env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
   // PROVISIONAL: welcome/ready tokens. Broadened to also match the generic
   // cursor glyphs; refine once a real `agy` startup is captured in logs.
   readyIndicatorPattern: /Type your message|Shortcuts|ctrl\+y|›|>\s*$/i,
