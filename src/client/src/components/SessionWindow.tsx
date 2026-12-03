@@ -67,6 +67,23 @@ type ResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
 function clamp(v: number, lo: number, hi: number): number { return Math.max(lo, Math.min(hi, v)); }
 
+// Where a floating window is drawn: its saved geometry pulled inside the
+// viewport. Only the drawing is fitted; the saved geometry stays as the user
+// left it, so the layout returns once the viewport is large again (app opened
+// smaller first, main window shrunk for a moment).
+function fitToViewport(g: Geometry, vpW: number, vpH: number): Geometry {
+  const w = Math.min(g.w, vpW);
+  const h = Math.min(g.h, vpH);
+  return {
+    x: clamp(g.x, -(w - TITLEBAR_VISIBLE), vpW - TITLEBAR_VISIBLE),
+    y: clamp(g.y, 0, vpH - CHROME_HEIGHT),
+    w,
+    h,
+  };
+}
+
+const sameGeometry = (a: Geometry, b: Geometry) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+
 function detectSnapZone(mx: number, my: number, vpW: number, vpH: number): SnapZone | null {
   const nearLeft = mx <= SNAP_EDGE_THRESHOLD;
   const nearRight = mx >= vpW - SNAP_EDGE_THRESHOLD;
@@ -137,8 +154,18 @@ export default function SessionWindow({
   const restoreGeomRef = useRef<Geometry | null>(null);
   const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
 
-  const geomRef = useRef<Geometry>({ x: group.x, y: group.y, w: group.w, h: group.h });
-  geomRef.current = { x: group.x, y: group.y, w: group.w, h: group.h };
+  const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  useEffect(() => {
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  // Docked groups are glued to their edge by the host; only free-floating
+  // ones are fitted. Gestures start from (and commit) what is on screen.
+  const savedGeom = { x: group.x, y: group.y, w: group.w, h: group.h };
+  const shownGeom = group.dock ? savedGeom : fitToViewport(savedGeom, viewport.w, viewport.h);
+  const geomRef = useRef<Geometry>(shownGeom);
+  geomRef.current = shownGeom;
   const [snapZone, setSnapZone] = useState<SnapZone | null>(null);
   const snapZoneRef = useRef<SnapZone | null>(null);
   // Viewport guide (cross at the viewport center + pop-out icon), shown once
@@ -214,7 +241,7 @@ export default function SessionWindow({
       guideZoneRef.current = null;
       setGuideZone(null);
       setChromeDragging(false);
-      api.setGroupGeometry(group.id, { ...geomRef.current });
+      if (!sameGeometry(geomRef.current, startGeom)) api.setGroupGeometry(group.id, { ...geomRef.current });
     };
     const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onAbort(); };
     const onVis = () => { if (document.hidden) onAbort(); };
@@ -255,7 +282,7 @@ export default function SessionWindow({
           guideZoneRef.current = null;
           setGuideZone(null);
           setChromeDragging(false);
-          api.setGroupGeometry(group.id, { ...geomRef.current });
+          if (!sameGeometry(geomRef.current, startGeom)) api.setGroupGeometry(group.id, { ...geomRef.current });
           api.popOutGroup(group.id, { atScreenX: ev.screenX, atScreenY: ev.screenY });
           return;
         }
@@ -341,7 +368,7 @@ export default function SessionWindow({
         snapZoneRef.current = null;
         setSnapZone(null);
         // Same sequence as the tear-out path: commit geometry, then hand off.
-        api.setGroupGeometry(group.id, { ...geomRef.current });
+        if (!sameGeometry(geomRef.current, startGeom)) api.setGroupGeometry(group.id, { ...geomRef.current });
         api.popOutGroup(group.id, { atScreenX: ev.screenX, atScreenY: ev.screenY });
         return;
       }
@@ -385,7 +412,7 @@ export default function SessionWindow({
       }
       dockHoverRef.current = null;
       setDockHover(null);
-      api.setGroupGeometry(group.id, { ...geomRef.current });
+      if (!sameGeometry(geomRef.current, startGeom)) api.setGroupGeometry(group.id, { ...geomRef.current });
     };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
@@ -461,13 +488,13 @@ export default function SessionWindow({
       // stuck mid-resize if the gesture is interrupted (alt-tab, etc.).
       const onAbort = () => {
         detachListeners();
-        api.setGroupGeometry(group.id, { ...geomRef.current });
+        if (!sameGeometry(geomRef.current, startGeom)) api.setGroupGeometry(group.id, { ...geomRef.current });
       };
       const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onAbort(); };
       const onVis = () => { if (document.hidden) onAbort(); };
       const onUp = () => {
         detachListeners();
-        api.setGroupGeometry(group.id, { ...geomRef.current });
+        if (!sameGeometry(geomRef.current, startGeom)) api.setGroupGeometry(group.id, { ...geomRef.current });
       };
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', onUp);
@@ -477,26 +504,6 @@ export default function SessionWindow({
     },
     [isMobile, isMaximized, api, group.id],
   );
-
-  // ── Viewport resize re-clamp ─────────────────────────────────────────────
-  useEffect(() => {
-    if (isMobile) return;
-    // Docked groups are re-glued to their edge by the host's recompute
-    // effect — the free-floating clamp here would fight it.
-    if (group.dock) return;
-    const onResize = () => {
-      const vpW = window.innerWidth;
-      const vpH = window.innerHeight;
-      const cur = geomRef.current;
-      const nx = clamp(cur.x, -(cur.w - TITLEBAR_VISIBLE), vpW - TITLEBAR_VISIBLE);
-      const ny = clamp(cur.y, 0, vpH - CHROME_HEIGHT);
-      if (nx !== cur.x || ny !== cur.y) {
-        api.setGroupGeometry(group.id, { ...cur, x: nx, y: ny });
-      }
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [isMobile, api, group.id, group.dock]);
 
   // ── Tab callbacks (delegated to host) ────────────────────────────────────
   const handleTabClick = useCallback((sid: string) => {
@@ -684,7 +691,7 @@ export default function SessionWindow({
       onMouseDown={isSplitRoot ? () => api.focus(allIds[0] || '') : onChromeWithDockMouseDown}
       style={{
         position: 'fixed',
-        left: group.x, top: group.y, width: group.w, height: group.h,
+        left: shownGeom.x, top: shownGeom.y, width: shownGeom.w, height: shownGeom.h,
         zIndex,
         background: CMD.bg,
         border: `1px solid ${isTopmost ? CMD.info : CMD.separator}`,

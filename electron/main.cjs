@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, shell, Menu, nativeTheme, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, shell, Menu, nativeTheme, ipcMain, screen } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -23,6 +23,31 @@ const userDataDir = app.getPath('userData');
 const configFile = path.join(userDataDir, 'config.json');
 const dbPath = path.join(userDataDir, 'clitrigger.db');
 const migratedFlag = path.join(userDataDir, '.password-migrated');
+const windowStateFile = path.join(userDataDir, 'window-state.json');
+
+// Main window size/position/maximized across launches. The renderer lays out
+// floating terminal windows against this viewport, so always opening at the
+// default size squeezed a layout arranged on a larger or maximized window.
+// Bounds are reused only while they still overlap a connected display.
+function readWindowState() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(windowStateFile, 'utf-8'));
+    const b = saved && saved.bounds;
+    if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return null;
+    const visible = screen.getAllDisplays().some(({ workArea: a }) =>
+      b.x < a.x + a.width && b.x + b.width > a.x && b.y < a.y + a.height && b.y + b.height > a.y);
+    return visible ? { bounds: b, maximized: !!saved.maximized } : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveWindowState(win) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    fs.writeFileSync(windowStateFile, JSON.stringify({ bounds: win.getNormalBounds(), maximized: win.isMaximized() }));
+  } catch { /* ignore */ }
+}
 
 // IME diagnostics — toggleable from Settings ▸ Terminal (the renderer sends
 // ime:set-debug), or seeded from the CLITRIGGER_IME_DEBUG env var. When
@@ -200,9 +225,11 @@ async function bootServer() {
 
 function createWindow(port) {
   logImeStartup();
+  const savedState = readWindowState();
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
+    ...(savedState ? savedState.bounds : {}),
     minWidth: 800,
     minHeight: 600,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f0f0f' : '#ffffff',
@@ -387,6 +414,9 @@ function createWindow(port) {
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   }
 
+  // Maximize before loadURL so the page's first layout already sees the full size.
+  if (savedState?.maximized) mainWindow.maximize();
+  mainWindow.on('close', () => saveWindowState(mainWindow));
   mainWindow.on('closed', () => { mainWindow = null; });
 
   // Windows lock-screen / screensaver hands the native HWND keyboard focus
@@ -679,6 +709,8 @@ app.on('before-quit', (event) => {
   if (cleanupStarted) return;
   cleanupStarted = true;
   event.preventDefault();
+  // Menu/tray Quit ends through app.exit(), which skips the window 'close' event.
+  saveWindowState(mainWindow);
   process.emit('SIGTERM');
   setTimeout(() => app.exit(0), 5000);
 });

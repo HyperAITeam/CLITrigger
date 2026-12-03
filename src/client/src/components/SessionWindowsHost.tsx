@@ -241,22 +241,19 @@ const CASCADE_BASE_Y = 80;
 const TITLEBAR_VISIBLE = 80;
 const CHROME_HEIGHT = 28;
 
-// Repair persisted geometry so a corrupt entry (collapsed to 0×0, far off-
-// screen, NaN) can't load as an invisible-but-clickable wrapper that steals
-// pointer events from the page underneath. Defensive against schema drift
-// and bugs in interrupted drag/resize gestures.
+// Repair persisted geometry so a corrupt entry (collapsed to 0×0, NaN) can't
+// load as an invisible-but-clickable wrapper that steals pointer events from
+// the page underneath. Defensive against schema drift and bugs in interrupted
+// drag/resize gestures. Not clamped to the viewport: SessionWindow fits the
+// drawing to it, and clamping here would save a layout squeezed by a window
+// that merely opened smaller this time.
 function sanitizeGeom(g: WindowGeom): WindowGeom {
-  const vpW = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const vpH = typeof window !== 'undefined' ? window.innerHeight : 800;
-  let w = Number.isFinite(g.w) && g.w >= MIN_W ? g.w : DEFAULT_W;
-  let h = Number.isFinite(g.h) && g.h >= MIN_H ? g.h : DEFAULT_H;
-  w = Math.min(w, vpW);
-  h = Math.min(h, vpH);
-  let x = Number.isFinite(g.x) ? g.x : CASCADE_BASE_X;
-  let y = Number.isFinite(g.y) ? g.y : CASCADE_BASE_Y;
-  x = Math.max(Math.min(x, vpW - TITLEBAR_VISIBLE), -(w - TITLEBAR_VISIBLE));
-  y = Math.max(Math.min(y, vpH - CHROME_HEIGHT), 0);
-  return { x, y, w, h };
+  return {
+    x: Number.isFinite(g.x) ? g.x : CASCADE_BASE_X,
+    y: Number.isFinite(g.y) ? g.y : CASCADE_BASE_Y,
+    w: Number.isFinite(g.w) && g.w >= MIN_W ? g.w : DEFAULT_W,
+    h: Number.isFinite(g.h) && g.h >= MIN_H ? g.h : DEFAULT_H,
+  };
 }
 // Pixels of mousemove from drag start that count as "intent to tear" — any
 // further and the tab pops out of the docked group as a floating window.
