@@ -96,6 +96,9 @@ export interface OpenGroup extends WindowGeom {
   id: string;
   z: number;
   minimized: boolean;
+  // Minimized only because the user left the project (not by their own
+  // click): reopened on the next visit so the layout comes back as it was.
+  autoMinimized?: boolean;
   root: LayoutNode;
   colors: Record<string, string>;
   // Per-tab intent so freshly-added tabs auto-start while existing tabs stay
@@ -395,7 +398,10 @@ export default function SessionWindowsHost({
       // back a group that a popout window still holds; the liveness check
       // below reclaims it after HEARTBEAT_TIMEOUT_MS of silence.
       const ownerWindowId = g.ownerWindowId || MAIN_WINDOW_ID;
-      return { ...g, ...safeGeom, colors, intents, minimized: !!g.minimized, ownerWindowId };
+      // Windows the last project exit minimized come back open; ones the user
+      // minimized stay chips.
+      const minimized = !!g.minimized && !g.autoMinimized;
+      return { ...g, ...safeGeom, colors, intents, minimized, autoMinimized: undefined, ownerWindowId };
     });
     // Seed liveness tracker: if a popout was alive at the moment main
     // refreshed (or we navigated to another project and back), we have no
@@ -459,7 +465,8 @@ export default function SessionWindowsHost({
   // GlobalSessionDockTray only renders chips for `minimized:true`, so the
   // user loses any handle to the session until they navigate back. Flip
   // every main-owned group to minimized in the persisted snapshot before
-  // unmount so each becomes a chip in the global tray.
+  // unmount so each becomes a chip in the global tray. They are tagged
+  // `autoMinimized` so the next visit reopens them (see the initializer above).
   // Popout-owned groups are left alone: a separate OS window is still
   // rendering them, and writing them as minimized would make the chip
   // compete with that live window.
@@ -472,7 +479,7 @@ export default function SessionWindowsHost({
         const owner = g.ownerWindowId || MAIN_WINDOW_ID;
         if (owner !== MAIN_WINDOW_ID || g.minimized) return g;
         changed = true;
-        return { ...g, minimized: true };
+        return { ...g, minimized: true, autoMinimized: true };
       });
       if (!changed) return;
       const titles: Record<string, string> = {};

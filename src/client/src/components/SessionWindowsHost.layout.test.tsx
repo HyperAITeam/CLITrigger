@@ -42,6 +42,19 @@ beforeEach(() => {
 });
 
 describe('SessionWindowsHost layout persistence', () => {
+  it('reopens windows that leaving the project minimized, and keeps ones the user minimized', () => {
+    seed([group({})]);
+    renderHost().unmount();
+    expect(saved()).toMatchObject({ minimized: true, autoMinimized: true });
+
+    renderHost();
+    expect(states.s1).toBe('floating');
+
+    localStorage.clear();
+    seed([group({ minimized: true })]);
+    renderHost();
+    expect(states.s1).toBe('minimized');
+  });
 
   it('does not save a layout squeezed into a smaller window', () => {
     // jsdom's viewport is 1024×768; this window was placed on a wider screen.
