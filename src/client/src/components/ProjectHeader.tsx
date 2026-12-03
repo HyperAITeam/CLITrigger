@@ -12,10 +12,12 @@ import { getClientPlugins } from '../plugins/registry';
 import HarnessPanel from '../plugins/harness/HarnessPanel';
 import ProjectExtensionsSettings, { useProjectConfigurableExtensions } from '../extensions/ProjectExtensionsSettings';
 import ProjectProcessesPanel from './ProjectProcessesPanel';
-import { Pencil, FolderOpen, Settings, BarChart3, RotateCcw, AlertTriangle, Terminal, GitBranch, X } from 'lucide-react';
+import { Pencil, FolderOpen, Settings, BarChart3, RotateCcw, AlertTriangle, Terminal, GitBranch, X, ChevronUp, ChevronDown } from 'lucide-react';
 import IconButton from './IconButton';
 import { useToast } from '../hooks/useToast';
 import { linkAliasFromFolder } from '../lib/vaultLinks';
+
+const HEADER_COLLAPSED_KEY = 'clitrigger:project-header-collapsed';
 
 interface ProjectHeaderProps {
   project: Project;
@@ -29,6 +31,13 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
   const { error: toastError } = useToast();
 
   const [showSettings, setShowSettings] = useState(false);
+  // Folded up to a one-line strip to give the tabs below more room. One
+  // preference for every project, kept across reloads.
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(HEADER_COLLAPSED_KEY) === '1');
+  const toggleCollapsed = (next: boolean) => {
+    setCollapsed(next);
+    localStorage.setItem(HEADER_COLLAPSED_KEY, next ? '1' : '0');
+  };
   const [settingsSection, setSettingsSection] = useState<string>('execution');
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState(project.name);
@@ -238,6 +247,21 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
   const runningSessions = sessions.filter(s => s.status === 'running').length;
   const progressPct = totalTodos > 0 ? Math.round((completedTodos / totalTodos) * 100) : 0;
 
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        onClick={() => toggleCollapsed(false)}
+        title={t('header.expand')}
+        aria-expanded={false}
+        className="mb-3 w-full flex items-center justify-center gap-1.5 py-0.5 rounded-md text-2xs text-theme-text-tertiary hover:text-accent hover:bg-theme-hover transition-colors"
+      >
+        <ChevronDown size={12} className="flex-shrink-0" />
+        <span className="truncate">{project.name}</span>
+      </button>
+    );
+  }
+
   return (
     <div className="mb-4">
       {/* Compact project status bar */}
@@ -325,6 +349,9 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
               aria-expanded={showSettings}
             >
               <Settings size={16} />
+            </IconButton>
+            <IconButton onClick={() => toggleCollapsed(true)} label={t('header.collapse')} aria-expanded>
+              <ChevronUp size={16} />
             </IconButton>
           </div>
         </div>
