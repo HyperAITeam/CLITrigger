@@ -168,6 +168,10 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
   // Scans can overlap (command finished, refreshTrigger, dialog closed); only
   // the newest one may apply, or a slow older scan overwrites a fresher list.
   const statusSeq = useRef(0);
+  // Any scan in flight, cached list or not — drives the Refresh button so a
+  // click shows it is working and can't stack more `svn status` runs.
+  const [scanning, setScanning] = useState(false);
+  const scansInFlight = useRef(0);
 
   // LOCAL only — safe to run on mount / refreshTrigger. Never adds --show-updates.
   // With a cached result, skip the loading gate so the previous file list stays
@@ -176,6 +180,8 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
     const seq = ++statusSeq.current;
     const hasCache = statusCache.has(project.id);
     if (!hasCache) setStatusLoading(true);
+    scansInFlight.current += 1;
+    setScanning(true);
     setError(null);
     try {
       const s = await svnApi.getSvnStatus(project.id);
@@ -184,6 +190,8 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
       if (seq === statusSeq.current) setError(err instanceof Error ? err.message : 'Failed to load SVN status');
     } finally {
       if (!hasCache) setStatusLoading(false);
+      scansInFlight.current -= 1;
+      if (scansInFlight.current === 0) setScanning(false);
     }
   }, [project.id, applyStatus]);
 
@@ -204,8 +212,9 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
     setActionFlash(null);
     try {
       const s = await svnApi.getSvnStatus(project.id, true);
-      if (seq !== statusSeq.current) return;
-      applyStatus(s);
+      // A local scan started meanwhile owns the file list, but the incoming
+      // count is still the answer to this check — show it either way.
+      if (seq === statusSeq.current) applyStatus(s);
       setActionFlash(s.behind > 0 ? t('svn.behindCount').replace('{n}', String(s.behind)) : t('svn.upToDate'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to contact server');
@@ -214,16 +223,21 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
     }
   }, [project.id, applyStatus, t]);
 
+  // Refetched after every rescan too (resolve, update, revert, Refresh): the
+  // file can change while it stays selected. Only a newly picked file shows
+  // the spinner; a rescan swaps the diff in place.
+  const diffFileRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!activeFile) { setWorkingDiff(''); return; }
+    if (!activeFile) { diffFileRef.current = null; setWorkingDiff(''); return; }
     let cancelled = false;
-    setWorkingDiffLoading(true);
+    if (diffFileRef.current !== activeFile) setWorkingDiffLoading(true);
+    diffFileRef.current = activeFile;
     svnApi.getSvnDiff(project.id, activeFile)
       .then((r) => { if (!cancelled) setWorkingDiff(r.diff); })
       .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Diff failed'); })
       .finally(() => { if (!cancelled) setWorkingDiffLoading(false); });
     return () => { cancelled = true; };
-  }, [project.id, activeFile]);
+  }, [project.id, activeFile, status]);
 
   const toggleFile = (path: string) => {
     setSelectedFiles((prev) => {
@@ -649,6 +663,7 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
               projectId={project.id}
               statusFiles={status?.files ?? []}
               statusLoading={statusLoading}
+              scanning={scanning}
               remoteChecking={remoteChecking}
               onRefresh={refreshStatus}
               onCheckRepository={checkRepository}
@@ -1452,6 +1467,7 @@ function ModificationsView(props: {
   projectId: string;
   statusFiles: SvnFile[];
   statusLoading: boolean;
+  scanning: boolean;
   remoteChecking: boolean;
   onRefresh: () => void;
   onCheckRepository: () => void;
@@ -1646,8 +1662,8 @@ function ModificationsView(props: {
   return (
     <>
       <div className="px-3 py-2 border-b border-warm-100 flex items-center gap-2 shrink-0 flex-wrap">
-        <Button size="sm" onClick={props.onRefresh} disabled={props.busy}>
-          {props.statusLoading ? t('svn.checking') : t('svn.refresh')}
+        <Button size="sm" onClick={props.onRefresh} disabled={props.busy || props.scanning}>
+          {props.scanning ? t('svn.checking') : t('svn.refresh')}
         </Button>
         <Button size="sm" onClick={props.onCheckRepository} disabled={props.busy}>
           {props.remoteChecking ? t('svn.checking') : t('svn.checkRepository')}

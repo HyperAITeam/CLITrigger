@@ -28,6 +28,45 @@ beforeEach(() => {
   vi.mocked(svnApi.getSvnDiff).mockResolvedValue({ diff: '' });
 });
 
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+};
+
+describe('SvnStatusPanel rescans', () => {
+  it('shows Refresh as busy while scanning and refetches the open diff afterwards', async () => {
+    const second = deferred<SvnStatusResult>();
+    vi.mocked(svnApi.getSvnStatus)
+      .mockResolvedValueOnce(status(['src/a.ts']))
+      .mockReturnValueOnce(second.promise);
+    vi.mocked(svnApi.getSvnDiff).mockClear();
+    renderPanel('rescan');
+    fireEvent.click(await screen.findByTitle('src/a.ts'));
+    await waitFor(() => expect(svnApi.getSvnDiff).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
+    const busy = screen.getByRole('button', { name: 'Checking…' }) as HTMLButtonElement;
+    expect(busy.disabled).toBe(true);
+
+    second.resolve(status(['src/a.ts']));
+    await screen.findByRole('button', { name: 'Refresh' });
+    await waitFor(() => expect(svnApi.getSvnDiff).toHaveBeenCalledTimes(2));
+  });
+
+  it('still reports the incoming count when a local scan starts during Check repository', async () => {
+    const remote = deferred<SvnStatusResult>();
+    vi.mocked(svnApi.getSvnStatus).mockImplementation((_id, showUpdates) =>
+      (showUpdates ? remote.promise : Promise.resolve(status(['src/a.ts']))));
+    const view = renderPanel('remote');
+    fireEvent.click(await screen.findByRole('button', { name: /Check repository/ }));
+    view.rerender(<I18nProvider><SvnStatusPanel project={project('remote')} refreshTrigger={1} /></I18nProvider>);
+
+    remote.resolve({ ...status(['src/a.ts']), behind: 3 });
+    expect(await screen.findByText('3 incoming change(s) on server')).toBeTruthy();
+  });
+});
+
 describe('SvnStatusPanel commit scope', () => {
   it('keeps ticked files across a tab-switch remount and names the scope on the Commit button', async () => {
     vi.mocked(svnApi.getSvnStatus).mockResolvedValue(status(['src/a.ts', 'src/b.ts']));
