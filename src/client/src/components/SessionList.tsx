@@ -98,7 +98,7 @@ export default function SessionList({
 }: SessionListProps) {
   const { t } = useI18n();
   const { confirm } = useDialog();
-  const { openOrFocus, recallPopout } = useSessionWindows();
+  const { openOrFocus, recallPopout, focusPopout } = useSessionWindows();
   const windowStates = useSessionWindowStates();
   const windowGroups = useSessionWindowGroups();
   // Pull sessions sharing a window up to their first member's slot so the rows
@@ -435,7 +435,9 @@ export default function SessionList({
                   onMouseDown={(e) => handleRowMouseDown(session.id, e)}
                   onClick={() => {
                     if (dragJustHappenedRef.current) return;
-                    if (isPopped) recallPopout(session.id);
+                    // A popped-out session stays out: the card raises its window;
+                    // only the explicit recall button brings it back into main.
+                    if (isPopped) focusPopout(session.id);
                     else openOrFocus(session.id, 'open');
                   }}
                 >

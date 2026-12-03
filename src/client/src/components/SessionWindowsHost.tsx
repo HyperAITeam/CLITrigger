@@ -59,6 +59,7 @@ import {
   newPopoutId,
   heldPopoutIds,
   registerPopoutWindow,
+  focusPopoutWindow,
   screenToClient,
   clientToScreen,
   pageZoom,
@@ -140,6 +141,9 @@ export interface SessionWindowsAPI {
   // Bring a popped-out (separate OS window) session back into the main app as
   // a floating window. No-op if the session isn't currently popped out.
   recallPopout: (sessionId: string) => void;
+  // Bring a popped-out session's separate OS window to the front, leaving it
+  // popped out. No-op if the session isn't currently popped out.
+  focusPopout: (sessionId: string) => void;
   // Group-level (used by SessionWindow internals)
   closeGroup: (groupId: string) => void;
   minimizeGroup: (groupId: string) => void;
@@ -1362,6 +1366,16 @@ export default function SessionWindowsHost({
     if (g) recallGroup(g.id);
   }, [recallGroup]);
 
+  // Raise a popped-out session's OS window without recalling it. Same two
+  // channels as the dock tray's popped chip (GlobalSessionDockTray.handleRestore).
+  const focusPopout = useCallback((sessionId: string) => {
+    const g = findGroupBySessionId(groupsRef.current, sessionId);
+    const owner = g?.ownerWindowId;
+    if (!g || !owner || owner === MAIN_WINDOW_ID) return;
+    focusPopoutWindow(owner);
+    busRef.current?.post({ t: 'group-focus', popoutId: owner, groupId: g.id });
+  }, []);
+
   // Cross-window recall: GlobalSessionDockTray dispatches this for same-project
   // popped chips; cross-project ones route through pendingSessionRecall below.
   useEffect(() => {
@@ -1749,12 +1763,12 @@ export default function SessionWindowsHost({
   }, [projectId, onAddSession, openSessionTab]);
 
   const api = useMemo<SessionWindowsAPI>(() => ({
-    openOrFocus, close, focus, minimize, restore, isOpen, recallPopout,
+    openOrFocus, close, focus, minimize, restore, isOpen, recallPopout, focusPopout,
     closeGroup, minimizeGroup, restoreGroup, setGroupGeometry, setGroupDock,
     setSplitSizes, setActiveTab, applyLayoutPreset, reorderTab,
     beginTabDrag, dockGroup, popOutGroup, createNewTab,
     sendToSession, listOpenTerminals, sendToNewTerminal,
-  }), [openOrFocus, close, focus, minimize, restore, isOpen, recallPopout,
+  }), [openOrFocus, close, focus, minimize, restore, isOpen, recallPopout, focusPopout,
        closeGroup, minimizeGroup, restoreGroup, setGroupGeometry, setGroupDock,
        setSplitSizes, setActiveTab, applyLayoutPreset, reorderTab, beginTabDrag, dockGroup, popOutGroup, createNewTab,
        sendToSession, listOpenTerminals, sendToNewTerminal]);
