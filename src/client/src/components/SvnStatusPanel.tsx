@@ -35,6 +35,9 @@ const pendingChangelistsCache = new Map<string, string[]>();
 
 // Draft commit message per project; survives the tab-switch remount.
 const commitMessageCache = new Map<string, string>();
+// Ticked files survive it too: a kept message with a dropped selection made
+// the next Commit (nothing ticked = everything) commit the whole working copy.
+const selectedFilesCache = new Map<string, Set<string>>();
 
 const charOf = (f: GitStatusFile) => f.working_dir.trim() || '?';
 
@@ -133,7 +136,8 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
   );
   const [statusLoading, setStatusLoading] = useState(false);
   const [remoteChecking, setRemoteChecking] = useState(false);
-  const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
+  const [selectedFiles, setSelectedFiles] = useState<Set<string>>(() => selectedFilesCache.get(project.id) ?? new Set());
+  useEffect(() => { selectedFilesCache.set(project.id, selectedFiles); }, [project.id, selectedFiles]);
   const [pendingChangelists, setPendingChangelists] = useState<string[]>(
     () => pendingChangelistsCache.get(project.id) ?? [],
   );
@@ -664,6 +668,7 @@ export default function SvnStatusPanel({ project, refreshTrigger }: SvnStatusPan
               commitMessage={commitMessage}
               onCommitMessageChange={setCommitMessage}
               onCommit={handleCommit}
+              committing={job?.kind === 'commit'}
               busy={busy}
               actionFlash={actionFlash}
               error={error}
@@ -1466,6 +1471,7 @@ function ModificationsView(props: {
   commitMessage: string;
   onCommitMessageChange: (msg: string) => void;
   onCommit: () => void;
+  committing: boolean;
   busy: boolean;
   actionFlash: string | null;
   error: string | null;
@@ -1721,7 +1727,11 @@ function ModificationsView(props: {
                   disabled={props.busy || !props.commitMessage.trim()}
                   className="flex-1"
                 >
-                  {props.busy ? t('svn.committing') : t('svn.commit')}
+                  {props.committing
+                    ? t('svn.committing')
+                    : props.selectedFiles.size > 0
+                      ? t('svn.commitSelected').replace('{n}', String(props.selectedFiles.size))
+                      : t('svn.commitAll')}
                 </Button>
               </div>
             </div>
