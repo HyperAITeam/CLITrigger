@@ -5,10 +5,10 @@ import { broadcaster } from '../websocket/broadcaster.js';
 import { validatePromptContent, MAX_TITLE_LENGTH, MAX_DESCRIPTION_LENGTH } from '../services/prompt-guard.js';
 import { parseLoopConfig } from '../services/task-loop.js';
 import { cleanupTodoImages } from './images.js';
+import { cleanVaultPaths } from '../services/vault-roots.js';
 
 const router = Router();
 
-const RAW_DIR_PREFIX = '.clitrigger/raw/';
 // Model ids/aliases like `opus`, `claude-sonnet-4-5[1m]`, `gpt-5.1-codex` — no shell metacharacters.
 const MODEL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{0,99}$/;
 
@@ -16,9 +16,7 @@ function normalizeRawFilePaths(input: unknown): string | null | undefined {
   if (input === undefined) return undefined;
   if (input === null) return null;
   if (Array.isArray(input)) {
-    const cleaned = input
-      .map(v => (typeof v === 'string' ? v.replace(/\\/g, '/').trim() : ''))
-      .filter(p => p && p.startsWith(RAW_DIR_PREFIX) && !p.includes('..'));
+    const cleaned = cleanVaultPaths(input);
     return cleaned.length > 0 ? JSON.stringify(cleaned) : null;
   }
   if (typeof input === 'string') {

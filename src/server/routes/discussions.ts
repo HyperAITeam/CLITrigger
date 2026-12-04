@@ -5,11 +5,11 @@ import * as queries from '../db/queries.js';
 import { discussionOrchestrator } from '../services/discussion-orchestrator.js';
 import { worktreeManager } from '../services/worktree-manager.js';
 import { extractActionItems, type ExtractedActionItem } from '../services/discussion-extractor.js';
+import { cleanVaultPaths } from '../services/vault-roots.js';
 
 const router = Router();
 
 const FULL_EDITABLE_DISCUSSION_FIELDS = ['title', 'description', 'max_rounds', 'agent_ids', 'auto_implement', 'implement_agent_id', 'memory_inject_mode', 'memory_node_ids', 'memory_raw_file_paths', 'use_worktree'] as const;
-const RAW_DIR_PREFIX = '.clitrigger/raw/';
 
 function normalizeRawFilePathsList(input: unknown): string[] {
   if (!Array.isArray(input)) {
@@ -21,14 +21,7 @@ function normalizeRawFilePathsList(input: unknown): string[] {
     }
     return [];
   }
-  const cleaned: string[] = [];
-  for (const v of input) {
-    if (typeof v !== 'string') continue;
-    const p = v.replace(/\\/g, '/').trim();
-    if (!p || !p.startsWith(RAW_DIR_PREFIX) || p.includes('..')) continue;
-    cleaned.push(p);
-  }
-  return cleaned;
+  return cleanVaultPaths(input);
 }
 const LIMITED_EDITABLE_DISCUSSION_FIELDS = ['title', 'description'] as const;
 const RUNNABLE_DISCUSSION_STATUSES = new Set(['pending', 'failed']);

@@ -12,6 +12,7 @@ import { getSetting } from '../db/app-settings.js';
 import { getDatabasePath } from '../db/connection.js';
 import { KEY_PASTE_DEBUG } from './session-settings.js';
 import { claudeManager } from '../services/claude-manager.js';
+import { cleanVaultPaths } from '../services/vault-roots.js';
 import { getAdapter, getAvailableShells, type CliTool } from '../services/cli-adapters.js';
 import { createPtyFilterState, filterInteractivePtyOutput, stripAnsi } from '../services/pty-output-filter.js';
 import { getProcessTrees } from '../lib/process-tree.js';
@@ -21,15 +22,11 @@ const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.sv
 
 const router = Router();
 
-const RAW_DIR_PREFIX = '.clitrigger/raw/';
-
 function normalizeRawFilePaths(input: unknown): string | null | undefined {
   if (input === undefined) return undefined;
   if (input === null) return null;
   if (Array.isArray(input)) {
-    const cleaned = input
-      .map(v => (typeof v === 'string' ? v.replace(/\\/g, '/').trim() : ''))
-      .filter(p => p && p.startsWith(RAW_DIR_PREFIX) && !p.includes('..'));
+    const cleaned = cleanVaultPaths(input);
     return cleaned.length > 0 ? JSON.stringify(cleaned) : null;
   }
   if (typeof input === 'string') {

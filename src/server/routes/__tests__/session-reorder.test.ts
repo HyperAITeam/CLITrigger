@@ -84,3 +84,14 @@ describe('sub-session parent', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('injected document paths', () => {
+  it('keeps any vault path (project or @linked folder) and drops escapes', async () => {
+    const created = await call<{ memory_raw_file_paths: string | null }>('POST', '/api/projects/p1/sessions', {
+      title: 'Inject',
+      memory_inject_mode: 'selected',
+      memory_raw_file_paths: ['docs/a.md', '@claude-memory/MEMORY.md', '..\\escape.md'],
+    });
+    expect(JSON.parse(created.memory_raw_file_paths!)).toEqual(['docs/a.md', '@claude-memory/MEMORY.md']);
+  });
+});

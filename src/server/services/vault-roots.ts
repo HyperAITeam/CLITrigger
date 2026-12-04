@@ -79,6 +79,13 @@ export interface ResolvedVaultPath {
   link: VaultLink | null;
 }
 
+/** Vault paths picked for prompt injection: forward slashes, trimmed, no `..` (resolveVaultPath also refuses escapes). */
+export function cleanVaultPaths(input: unknown[]): string[] {
+  return input
+    .map((v) => (typeof v === 'string' ? v.replace(/\\/g, '/').trim() : ''))
+    .filter((p) => p && !p.includes('..'));
+}
+
 /** Maps a vault path to its real location; null when it escapes its root. */
 export function resolveVaultPath(project: VaultProject, vaultPath: string): ResolvedVaultPath | null {
   let rel = (vaultPath ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
