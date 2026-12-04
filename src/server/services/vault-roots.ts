@@ -27,7 +27,14 @@ type VaultProject = Pick<queries.Project, 'id' | 'path' | 'vault_links'>;
 // default so its memory shows up in the Documents tab. Computed, not stored in
 // vault_links: the MCP doc-writing flow picks a vault_links folder to write
 // into, and agent memory must not become that target. Shown only when it exists.
+// ponytail: existence cached 5s per project (3 disk checks ≈ 0.3ms per @-path resolve
+// otherwise); a folder that appears or vanishes shows up within that window.
+const AGENT_LINK_TTL_MS = 5000;
+const agentLinkCache = new Map<string, { at: number; links: VaultLink[] }>();
+
 function agentMemoryLinks(projectPath: string): VaultLink[] {
+  const hit = agentLinkCache.get(projectPath);
+  if (hit && Date.now() - hit.at < AGENT_LINK_TTL_MS) return hit.links;
   const home = os.homedir();
   const project = path.resolve(projectPath);
   const candidates = [
@@ -37,9 +44,11 @@ function agentMemoryLinks(projectPath: string): VaultLink[] {
     { alias: 'codex-memory', dir: path.join(process.env.CODEX_HOME || path.join(home, '.codex'), 'memories') },
     { alias: 'antigravity-knowledge', dir: path.join(home, '.gemini', 'antigravity-cli', 'knowledge') },
   ];
-  return candidates
+  const links = candidates
     .filter(({ dir }) => fs.existsSync(dir) && !isInside(dir, project) && !isInside(project, dir))
-    .map(({ alias, dir }) => ({ alias, path: tagKey(dir), builtin: true }));
+    .map(({ alias, dir }): VaultLink => ({ alias, path: tagKey(dir), builtin: true }));
+  agentLinkCache.set(projectPath, { at: Date.now(), links });
+  return links;
 }
 
 /** Stored linked folders plus the agent memory folders (a stored alias or folder wins). */
@@ -99,8 +108,12 @@ export async function scanProjectVault(project: VaultProject, excludePatterns?: 
     ...links.map((link) => scanVault(link.path, excludePatterns)),
   ]);
   links.forEach((link, i) => {
+    // Agent memory gets tags computed here, never written to the agent's file:
+    // the agent name (`claude`) and its frontmatter type (`claude-feedback`).
+    const agent = link.builtin ? link.alias.split('-')[0] : null;
     for (const f of linked[i]) {
-      files.push({ ...f, relativePath: `${LINK_PREFIX}${link.alias}/${f.relativePath}` });
+      const tags = agent ? [agent, ...(f.frontmatterType ? [`${agent}-${f.frontmatterType}`] : []), ...f.tags] : f.tags;
+      files.push({ ...f, tags: [...new Set(tags)], relativePath: `${LINK_PREFIX}${link.alias}/${f.relativePath}` });
     }
   });
   return files;

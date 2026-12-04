@@ -15,6 +15,8 @@ export interface VaultFile {
   mtime: string;
   bodyPreview: string;
   kind: VaultFileKind;
+  /** Frontmatter `type` (Claude memory files: user/feedback/project/reference). */
+  frontmatterType?: string;
 }
 
 export interface VaultEdge {
@@ -260,6 +262,7 @@ async function parseVaultFile(abs: string, rel: string, stat: fs.Stats): Promise
   const tags: string[] = [];
   let wikilinks: string[] = [];
   let bodyFlat = '';
+  let frontmatterType: string | undefined;
 
   if (kind === 'md') {
     const content = await readHead(abs, Math.min(MD_READ_CAP, stat.size));
@@ -277,6 +280,7 @@ async function parseVaultFile(abs: string, rel: string, stat: fs.Stats): Promise
     wikilinks = [...new Set(refs.map(r => r.title))];
     bodyFlat = body.slice(0, PREVIEW_SOURCE_CHARS).replace(/\s+/g, ' ').trim();
     title = (frontmatter?.title as string) || stem;
+    if (typeof frontmatter?.type === 'string' && frontmatter.type) frontmatterType = frontmatter.type;
   } else if (kind === 'html') {
     const content = await readHead(abs, Math.min(HTML_READ_CAP, stat.size));
     const titleMatch = content.match(/<title>([\s\S]*?)<\/title>/i);
@@ -309,6 +313,7 @@ async function parseVaultFile(abs: string, rel: string, stat: fs.Stats): Promise
     mtime: stat.mtime.toISOString(),
     bodyPreview,
     kind,
+    frontmatterType,
   };
 }
 

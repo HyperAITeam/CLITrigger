@@ -78,19 +78,28 @@ describe('linked doc folders', () => {
 });
 
 describe('agent memory folders', () => {
-  it('links existing agent memory folders by default without storing them', async () => {
-    const claudeMemory = path.join(agentHome, '.claude', 'projects', path.resolve(projB).replace(/[^a-zA-Z0-9]/g, '-'), 'memory');
+  it('links existing agent memory folders by default without storing them, tagged by agent and type', async () => {
+    // A fresh project: agent folder lookups are cached per project path.
+    const projC = path.join(tmp, 'c');
+    fs.mkdirSync(projC);
+    const c = linkProject('pc', projC, 'docs');
+    const claudeMemory = path.join(agentHome, '.claude', 'projects', path.resolve(projC).replace(/[^a-zA-Z0-9]/g, '-'), 'memory');
     const codexMemory = path.join(agentHome, '.codex', 'memories');
     fs.mkdirSync(claudeMemory, { recursive: true });
     fs.mkdirSync(codexMemory, { recursive: true });
     fs.writeFileSync(path.join(claudeMemory, 'MEMORY.md'), '- note');
+    fs.writeFileSync(path.join(claudeMemory, 'rule.md'), '---\nname: rule\nmetadata:\n  type: feedback\n---\n\nbody');
     fs.writeFileSync(path.join(codexMemory, 'memory_summary.md'), 'summary');
 
-    const b = queries.getProjectById('pb')!;
-    expect((await scanProjectVault(b)).map((f) => f.relativePath).sort())
-      .toEqual(['@claude-memory/MEMORY.md', '@codex-memory/memory_summary.md', '@docs/spec.md']);
-    expect(resolveVaultPath(b, '@claude-memory/MEMORY.md')!.abs).toBe(path.resolve(claudeMemory, 'MEMORY.md'));
-    expect(parseVaultLinks(b.vault_links).map((l) => l.alias)).toEqual(['docs']);
+    const files = Object.fromEntries((await scanProjectVault(c)).map((f) => [f.relativePath, f.tags]));
+    expect(files).toEqual({
+      '@claude-memory/MEMORY.md': ['claude'],
+      '@claude-memory/rule.md': ['claude', 'claude-feedback'],
+      '@codex-memory/memory_summary.md': ['codex'],
+      '@docs/spec.md': [],
+    });
+    expect(resolveVaultPath(c, '@claude-memory/MEMORY.md')!.abs).toBe(path.resolve(claudeMemory, 'MEMORY.md'));
+    expect(parseVaultLinks(c.vault_links).map((l) => l.alias)).toEqual(['docs']);
     // Claude memory is per project; another project doesn't see this one's.
     const a = queries.getProjectById('pa')!;
     expect(resolveVaultPath(a, '@claude-memory/MEMORY.md')!.root).toBe(path.resolve(projA));
