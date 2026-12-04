@@ -19,7 +19,8 @@ export function useNotificationProvider(): NotificationContextValue {
 
   const [enabled, setEnabled] = useState<boolean>(() => {
     if (!supported) return false;
-    return localStorage.getItem('clitrigger-notifications') === 'on' && Notification.permission === 'granted';
+    // On unless turned off; a browser still needs the permission granted by a click on the bell.
+    return localStorage.getItem('clitrigger-notifications') !== 'off' && Notification.permission === 'granted';
   });
 
   const enabledRef = useRef(enabled);
