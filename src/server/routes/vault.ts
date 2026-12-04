@@ -333,11 +333,11 @@ router.get('/projects/:id/vault/ignore', (req: Request, res: Response) => {
 
 // Path inside its root (project folder or linked folder) for the hide/unhide
 // endpoints below — each root keeps its own .vaultignore. Null for the root
-// itself or a path escaping it.
+// itself, a path escaping it, or the home folder link (no .vaultignore there).
 function resolveIgnoreTarget(project: queries.Project, raw: unknown): ResolvedVaultPath | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   const resolved = resolveVaultPath(project, raw.replace(/\/+$/, ''));
-  return resolved && resolved.rel ? resolved : null;
+  return resolved && resolved.rel && !resolved.link?.only ? resolved : null;
 }
 
 // POST /api/projects/:id/vault/ignore/hide — append an anchored exact-path

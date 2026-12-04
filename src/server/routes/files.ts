@@ -73,6 +73,18 @@ router.get('/:id/files', (req: Request<{ id: string }>, res: Response) => {
       return;
     }
 
+    // A link limited to a few files (the home folder) lists just those, flat.
+    if (safe.link?.only && !safe.rel) {
+      const entries = safe.link.only.flatMap((name): FileEntry[] => {
+        try {
+          const file = fs.statSync(path.join(safe.abs, name));
+          return [{ name, type: 'file', size: file.size, mtime: file.mtimeMs, hidden: false, ignored: false }];
+        } catch { return []; }
+      });
+      res.json({ path: relPath, root: safe.root, entries });
+      return;
+    }
+
     let stat: fs.Stats;
     try {
       stat = fs.statSync(safe.abs);

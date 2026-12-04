@@ -883,7 +883,7 @@ function buildServer(baseUrl: string): McpServer {
     ({ folder }) => userPrompt(`CLITrigger 프로젝트 문서를 정리해줘. 먼저 정리안만 보여주고, 사용자가 승인한 것만 실행한다.
 
 1. ${findProject} 그 프로젝트의 vault_links(연결한 지식 폴더)를 확인한다.
-2. list_vault_files로 문서 목록과 태그를 본다${folder ? ` (prefix=${folder})` : '. 연결 폴더(@별칭/)와 .clitrigger/ 아래 문서를 대상으로 하고, 소스 코드 폴더의 README 같은 문서는 건드리지 않는다'}. 에이전트 기억 폴더(@claude-memory/, @codex-memory/, @antigravity-knowledge/)는 각 CLI가 관리하므로 대상에서 뺀다. 내용 확인이 필요한 문서만 read_vault_file로 읽고, 비슷한 주제는 search_vault로 찾는다.
+2. list_vault_files로 문서 목록과 태그를 본다${folder ? ` (prefix=${folder})` : '. 연결 폴더(@별칭/)와 .clitrigger/ 아래 문서를 대상으로 하고, 소스 코드 폴더의 README 같은 문서는 건드리지 않는다'}. 에이전트 기억 폴더(@claude-memory/, @codex-memory/, @antigravity-knowledge/)와 전역 지시 파일(@global-instructions/)은 각 CLI·사용자가 관리하므로 대상에서 뺀다. 내용 확인이 필요한 문서만 read_vault_file로 읽고, 비슷한 주제는 search_vault로 찾는다.
 3. 찾을 것: 같은 주제를 다루는 중복 문서(합칠 대상), 태그가 없거나 기존 태그와 표기만 다른 태그(예: GPU/gpu), 위치가 맞지 않는 문서(여러 프로젝트에 통하는 지식이 프로젝트 전용 폴더에 있거나 그 반대), 연결 폴더가 있는데 .clitrigger/에 남은 지식 문서.
 4. 정리안을 표로 보여준다: 문서, 문제, 제안(이동할 경로·붙일 태그·합칠 대상). 실행하지 않고 승인을 기다린다.
 5. 승인된 것만 실행한다. 같은 폴더 안 이동·이름 변경은 move_vault_file(앱 태그가 따라간다), 프로젝트 폴더와 연결 폴더 사이 이동은 파일 도구로 옮긴 뒤 앱 태그를 set_vault_file_tags로 다시 붙인다. 태그는 파일 frontmatter의 tags를 고친다(html·pdf는 set_vault_file_tags). 합칠 때는 내용을 잃지 않게 한 문서로 모은 뒤 나머지를 지운다.

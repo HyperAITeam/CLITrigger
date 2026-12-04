@@ -155,7 +155,8 @@ export function affectsVaultScan(filename: string | null): boolean {
 export const vaultWatcher = new FsChangeWatcher(
   'vault:changed',
   (parts) => !parts.some((part) => DEFAULT_EXCLUDES.includes(part)),
-  (project) => [project.path, ...projectVaultLinks(project).map((link) => link.path)],
+  // A link limited to a few files is the home folder: scanned uncached, never watched.
+  (project) => [project.path, ...projectVaultLinks(project).filter((link) => !link.only).map((link) => link.path)],
   {
     opened: (roots) => roots.forEach((r) => setVaultRootWatched(r, true)),
     closed: (roots) => roots.forEach((r) => setVaultRootWatched(r, false)),

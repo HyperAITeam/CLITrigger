@@ -400,6 +400,15 @@ export async function scanVault(projectRoot: string, excludePatterns?: string[])
   return cloneFiles(await inflight);
 }
 
+/** Parses just these root-relative files, uncached: a few files under a root too big to walk or watch. */
+export async function scanVaultFiles(root: string, rels: string[]): Promise<VaultFile[]> {
+  const files = await Promise.all(rels.map(async (rel) => {
+    const abs = path.join(root, rel);
+    try { return await parseVaultFile(abs, rel, await fs.promises.stat(abs)); } catch { return null; }
+  }));
+  return files.filter((f): f is VaultFile => f !== null);
+}
+
 /** Drop the cached result for `root` (all exclude variants). Per-file parses stay, keyed by mtime+size. */
 export function invalidateVaultRoot(root: string): void {
   const prefix = path.resolve(root) + '\0';

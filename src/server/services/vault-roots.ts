@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as queries from '../db/queries.js';
-import { scanVault, type VaultFile } from './file-scanner.js';
+import { scanVault, scanVaultFiles, type VaultFile } from './file-scanner.js';
 
 // The Documents tab can include folders outside the project ("linked
 // folders", projects.vault_links). Each shows up as a virtual top-level
@@ -29,7 +29,12 @@ export interface VaultLink {
   path: string;
   /** An agent CLI's memory folder linked by default (never stored, can't be unlinked). */
   builtin?: true;
+  /** Only these files (relative to `path`) are listed, scanned and reachable: a link to the home folder. */
+  only?: string[];
 }
+
+/** The agent CLIs' global instruction files (CLAUDE.md, AGENTS.md, GEMINI.md), linked by default. */
+export const GLOBAL_INSTRUCTIONS_ALIAS = 'global-instructions';
 
 type VaultProject = Pick<queries.Project, 'id' | 'path' | 'vault_links'>;
 
@@ -37,7 +42,7 @@ type VaultProject = Pick<queries.Project, 'id' | 'path' | 'vault_links'>;
 // default so its memory shows up in the Documents tab. Computed, not stored in
 // vault_links: the MCP doc-writing flow picks a vault_links folder to write
 // into, and agent memory must not become that target. Shown only when it exists.
-// ponytail: existence cached 5s per project (3 disk checks ≈ 0.3ms per @-path resolve
+// ponytail: existence cached 5s per project (6 disk checks ≈ 0.6ms per @-path resolve
 // otherwise); a folder that appears or vanishes shows up within that window.
 const AGENT_LINK_TTL_MS = 5000;
 const agentLinkCache = new Map<string, { at: number; links: VaultLink[] }>();
@@ -47,16 +52,25 @@ function agentMemoryLinks(projectPath: string): VaultLink[] {
   if (hit && Date.now() - hit.at < AGENT_LINK_TTL_MS) return hit.links;
   const home = os.homedir();
   const project = path.resolve(projectPath);
+  const claudeHome = process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+  const codexHome = process.env.CODEX_HOME || path.join(home, '.codex');
   const candidates = [
     // ponytail: Claude names the folder after the project path with every non-alphanumeric
     // char as '-'; if that differs (e.g. very long paths) the folder isn't found and isn't linked.
-    { alias: 'claude-memory', dir: path.join(process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), 'memory') },
-    { alias: 'codex-memory', dir: path.join(process.env.CODEX_HOME || path.join(home, '.codex'), 'memories') },
+    { alias: 'claude-memory', dir: path.join(claudeHome, 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), 'memory') },
+    { alias: 'codex-memory', dir: path.join(codexHome, 'memories') },
     { alias: 'antigravity-knowledge', dir: path.join(home, '.gemini', 'antigravity-cli', 'knowledge') },
   ];
   const links = candidates
     .filter(({ dir }) => fs.existsSync(dir) && !isInside(dir, project) && !isInside(project, dir))
     .map(({ alias, dir }): VaultLink => ({ alias, path: tagKey(dir), builtin: true }));
+  // Global instruction files: the home folder limited to them, since those config
+  // folders also hold credentials and every project's history.
+  // ponytail: a CLAUDE_CONFIG_DIR/CODEX_HOME outside home is skipped.
+  const only = [path.join(claudeHome, 'CLAUDE.md'), path.join(codexHome, 'AGENTS.md'), path.join(home, '.gemini', 'GEMINI.md')]
+    .filter((file) => isInside(home, file) && fs.existsSync(file))
+    .map((file) => tagKey(path.relative(home, file)));
+  if (only.length > 0) links.push({ alias: GLOBAL_INSTRUCTIONS_ALIAS, path: tagKey(home), builtin: true, only });
   agentLinkCache.set(projectPath, { at: Date.now(), links });
   return links;
 }
@@ -108,6 +122,7 @@ export function resolveVaultPath(project: VaultProject, vaultPath: string): Reso
     if (link) {
       root = link.path;
       rel = slash < 0 ? '' : rel.slice(slash + 1);
+      if (link.only && rel && !link.only.includes(rel)) return null;
     }
   }
   const rootResolved = path.resolve(root);
@@ -122,7 +137,7 @@ export async function scanProjectVault(project: VaultProject, excludePatterns?: 
   const links = projectVaultLinks(project);
   const [files, ...linked] = await Promise.all([
     scanVault(project.path, excludePatterns),
-    ...links.map((link) => scanVault(link.path, excludePatterns)),
+    ...links.map((link) => (link.only ? scanVaultFiles(link.path, link.only) : scanVault(link.path, excludePatterns))),
   ]);
   links.forEach((link, i) => {
     // Agent memory gets tags computed here, never written to the agent's file:
@@ -145,6 +160,7 @@ export function getProjectVaultTags(project: VaultProject): { files: Record<stri
   for (const link of projectVaultLinks(project)) {
     const base = `${LINK_PREFIX}${link.alias}`;
     for (const [rel, list] of Object.entries(queries.getLinkedVaultTags(tagKey(path.resolve(link.path))))) {
+      if (link.only && !link.only.includes(rel)) continue;
       tags.files[rel ? `${base}/${rel}` : base] = list;
     }
   }

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import type { Project } from '../db/queries.js';
-import { resolveVaultPath, scanProjectVault } from './vault-roots.js';
+import { GLOBAL_INSTRUCTIONS_ALIAS, LINK_PREFIX, resolveVaultPath, scanProjectVault } from './vault-roots.js';
 import { parseWikilinks } from './memory-wikilinks.js';
 
 export type VaultInjectMode = 'none' | 'all' | 'selected' | 'auto';
@@ -29,7 +29,9 @@ export async function buildVaultBlock(req: VaultInjectionRequest): Promise<Vault
   let files: { relativePath: string; tags: string[]; content: string; kind: 'md' | 'html' }[];
 
   if (req.mode === 'all') {
-    const vaultFiles = await scanProjectVault(req.project, req.excludePatterns);
+    // Each CLI already reads its global instruction file; injecting it would repeat it.
+    const globalPrefix = `${LINK_PREFIX}${GLOBAL_INSTRUCTIONS_ALIAS}/`;
+    const vaultFiles = (await scanProjectVault(req.project, req.excludePatterns)).filter(f => !f.relativePath.startsWith(globalPrefix));
     files = readFileContents(req.project, vaultFiles.map(f => f.relativePath));
   } else {
     const paths = (req.filePaths ?? []).filter(Boolean);

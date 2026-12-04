@@ -122,3 +122,20 @@ describe('agent memory folders', () => {
     expect(resolveVaultPath(a, '@claude-memory/MEMORY.md')!.root).toBe(path.resolve(projA));
   });
 });
+
+describe('global instruction files', () => {
+  it('links only the CLIs\' global instruction files from home, nothing else there', async () => {
+    const projE = path.join(tmp, 'e');
+    fs.mkdirSync(projE);
+    fs.mkdirSync(path.join(agentHome, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(agentHome, '.claude', 'CLAUDE.md'), 'global rules');
+    fs.writeFileSync(path.join(agentHome, '.claude', 'notes.md'), 'not linked');
+    const e = { id: 'pe', path: projE, vault_links: null };
+
+    const paths = (await scanProjectVault(e)).map((f) => f.relativePath).filter((p) => p.startsWith('@global-instructions/'));
+    expect(paths).toEqual(['@global-instructions/.claude/CLAUDE.md']);
+    expect(resolveVaultPath(e, '@global-instructions/.claude/CLAUDE.md')!.abs).toBe(path.resolve(agentHome, '.claude', 'CLAUDE.md'));
+    expect(resolveVaultPath(e, '@global-instructions/.claude/notes.md')).toBeNull();
+    expect(resolveVaultPath(e, '@global-instructions/.claude')).toBeNull();
+  });
+});
