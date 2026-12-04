@@ -929,57 +929,32 @@ gstack은 MIT 라이선스 (Copyright 2026 Garry Tan)로 제공됩니다. 자세
 
 ---
 
-### 30. 위키 (프로젝트별 Karpathy LLM-Wiki)
+### 30. 프로젝트 문서 폴더(`.clitrigger`)와 에이전트 기억
 
-프로젝트마다 재사용 가능한 컨텍스트(항목+관계)를 위키 형태로 관리하고, todo와 discussion 프롬프트 앞에 선택적으로 주입할 수 있습니다. 매번 같은 컨텍스트를 붙여 넣는 대신 위키 항목을 만들어 두고 골라서 주입. (UI 라벨은 "Wiki" / "위키"이며, DB 테이블/API 라우트/`<long_term_memory>` 프롬프트 태그는 `memory_*` 명칭을 그대로 유지합니다.)
+문서 탭(Vault)은 프로젝트 문서와 연결한 폴더 말고도 아래 두 가지를 기본으로 보여 줍니다. 예전 DB 위키(항목·관계를 DB에 두던 방식)는 v0.2.76에 파일 기반 문서로 바뀌었고, 그 DB 테이블은 삭제되었습니다.
 
-#### 기능
+#### `.clitrigger` 문서 폴더
 
-- **List/Graph 뷰 토글**: 항목 카드 리스트와 ReactFlow 기반 그래프를 전환
-- **항목**: 제목, Markdown 본문, 태그, pin, 자유 위치 좌표
-- **엣지(관계)**: 5종 — `related`, `precedes`, `example_of`, `counter_example`, `refines`. 그래프에서 drag-to-connect로 추가하고 인라인 편집 가능. `precedes`/`refines`는 cycle 차단
-- **자동 레이아웃**: dagre 기반 — 항목 위치를 자동으로 정렬
+- 프로젝트를 등록하거나 경로를 바꿀 때 프로젝트 루트에 `.clitrigger/`를 만듭니다. 서버를 시작할 때 기존 프로젝트에도 만듭니다(프로젝트 폴더가 없으면 건너뜀).
+- 문서 탭에 항상 보입니다. 점으로 시작해도 흐리게 표시하지 않고, `.vaultignore`에 적어도 폴더 자체는 숨겨지지 않습니다(안의 파일은 규칙을 따름). 숨기기와 끌어서 옮기기는 막혀 있고, 마우스를 올리면 폴더 설명이 나옵니다.
+- MCP `remember` 프롬프트(문서로 남기기)는 연결한 폴더가 없으면 여기에 md 문서를 씁니다.
+- 예전 DB 위키에서 옮겨진 문서가 있으면 `.clitrigger/wiki/`에 그대로 있습니다.
 
-#### 주입 모드
+#### 에이전트 기억 폴더
 
-todo / discussion 폼의 **위키 주입 (Wiki Injection)** 섹션에서 선택:
+각 CLI가 스스로 쌓는 기억 폴더를 모든 프로젝트에 기본으로 연결합니다.
 
-| 모드 | 동작 |
-|------|------|
-| **None** (기본) | 위키 주입 없음 |
-| **All** | 프로젝트의 모든 위키 항목을 주입 (System 노드는 제외) |
-| **Selected** | 선택한 항목만 주입 — 칩 형태로 선택 |
-| **Auto** | 매 실행 직전 headless LLM 호출로 todo/discussion 텍스트와 매칭되는 항목만 자동 선택 |
+| 문서 탭 표시 | 실제 폴더 | 범위 |
+|------|------|------|
+| `@claude-memory` | `~/.claude/projects/<프로젝트 경로>/memory/` (`CLAUDE_CONFIG_DIR`을 따름) | 프로젝트별 |
+| `@codex-memory` | `~/.codex/memories/` (`CODEX_HOME`을 따름) | 모든 프로젝트 공통 |
+| `@antigravity-knowledge` | `~/.gemini/antigravity-cli/knowledge/` | 모든 프로젝트 공통 |
 
-선택 후 **프롬프트 미리보기** 모달로 실제로 LLM에 전달되는 `<long_term_memory>` 블록을 char/token 추정치와 함께 확인할 수 있습니다.
-
-#### 원본 md 파일 동시 주입 (Raw markdown injection)
-
-위와 별개로, 인제스트 시 보존된 원본 md 파일(`.clitrigger/raw/*.md`)을 **큐레이트 노드와 병렬로** 함께 주입할 수 있습니다 (todo/discussion/session 폼의 "원본 md 파일" 섹션). 노드 큐레이션이 압축/요약 과정에서 떨어뜨린 디테일이 필요할 때 원본을 그대로 모델에 전달하는 용도. mode가 `None`이어도 raw 파일이 선택되어 있으면 주입이 발동합니다 (모드와 직교). 파일당 50KB cap, `<raw_source_files>` 블록으로 wrap, `.clitrigger/raw/` 외부 경로는 차단.
-
-#### 동작 방식
-
-- 위키 블록은 프롬프트 **맨 앞에 prepend**되며 Claude/Antigravity/Codex 모두 동일하게 동작 (CLI-agnostic)
-- 항목 본문 + 인접 엣지가 arrow-notation(예: `항목A —(precedes)→ 항목B`)으로 직렬화
-- 매 실행 시 task/discussion 로그에 "injected N nodes (mode=...)" 라인 기록 (내부 식별자는 그대로 "node")
-- 토큰 안전성: 노드 본문이 너무 길면 라인 수 cap → fallback으로 title-only 리스팅. Lint도 큰 위키를 chunk로 분할해서 silent truncate 회피
-- Activity 서브탭: ingest / lint / retrieve / merge 이벤트가 `memory_logs`에 기록되어 시간순/severity로 추적 가능
-
-#### 디스크 익스포트 (Markdown)
-
-위키를 git/Obsidian에 커밋 가능한 형태로 살릴 수 있습니다. **Export** 버튼을 누르면 DB → `.clitrigger/wiki/<entity>/<slug>.md`로 일방향 익스포트 (YAML frontmatter — id, tags, edges, source_path 포함). 외부에서 디스크 변경 시 **Disk diff**로 변경 파일을 surface, **Rebuild**로 DB→디스크 덮어쓰기. (양방향 sync 아님 — truth source는 DB)
-
-#### System 노드
-
-Schema와 자동 maintain되는 Index 노드는 사이드바 "System" 섹션으로 분리되어 있고 사용자가 수정해도 **덮어씌어집니다** (배너로 명시). 일반 entry group / Lint / mode='all' 인제션 / retrieval candidate에서 모두 제외됩니다.
-
-#### 사용 흐름 예시
-
-```
-프로젝트의 핵심 컨벤션/도메인 용어/주의사항을 위키 항목으로 캡처
-  → 새 todo 생성 시 위키 주입 섹션에서 관련 항목 선택
-    → AI가 컨텍스트를 알고 시작 → 같은 설명 반복 불필요
-```
+- 폴더가 있을 때만 보입니다. 원본을 그대로 보여 주므로 CLI가 기억을 고치거나 지우면 바로 반영됩니다(따로 보관하지 않음).
+- **자동 태그**: 에이전트 이름(`claude`, `codex`, `antigravity`)과, frontmatter에 `type`이 있으면 `<에이전트>-<type>`(`claude-feedback`, `claude-project` 등)이 붙습니다. 훑을 때 계산하며 기억 파일에는 쓰지 않습니다.
+- 다른 연결 폴더처럼 검색·그래프·주입 대상 선택이 됩니다. 예를 들어 Codex 작업에 Claude가 쌓은 기억을 골라 넣을 수 있습니다.
+- 연결 해제는 할 수 없고, 같은 별칭이나 같은 폴더를 직접 연결하면 그쪽이 우선합니다. `vault_links`에 저장되지 않으므로 MCP 문서 작성 흐름이 이 폴더에 문서를 쓰지 않습니다.
+- 대화 기록(`~/.claude/projects/<프로젝트 경로>/<세션 ID>.jsonl` 등)은 기억이 아니라 세션 원본이며, jsonl이라 문서 탭에는 보이지 않습니다.
 
 ---
 
@@ -1052,7 +1027,7 @@ Codex의 경우 프로젝트가 `~/.codex/config.toml`의 trusted 목록에 없�
 
 ### 33. Vault (파일 기반 위키)
 
-프로젝트 루트의 `.md` / `.html` 파일을 자동으로 스캔하고, `[[wikilink]]`를 파싱해 관계 그래프를 구성하는 Obsidian-style 파일 기반 위키입니다. 기존 DB-backed 위키(섹션 30)와 병렬로 동작하며, 파일이 곧 노드가 되므로 별도 인제스트 없이 프로젝트 문서를 LLM에 주입할 수 있습니다.
+프로젝트 루트의 `.md` / `.html` 파일을 자동으로 스캔하고, `[[wikilink]]`를 파싱해 관계 그래프를 구성하는 Obsidian-style 파일 기반 위키입니다. 파일이 곧 노드가 되므로 별도 인제스트 없이 프로젝트 문서를 LLM에 주입할 수 있습니다.
 
 #### 동작 방식
 
@@ -1091,12 +1066,6 @@ Vault 마크다운 프리뷰는 정적 뷰어가 아니라 가벼운 인터랙�
 | 주석(Annotation) | 헤더 펜 토글 / 컨텍스트 메뉴 | 선택(밑 콘텐츠 클릭 통과) / 펜(2px) / 형광펜(14px, opacity 0.4) / 지우개 / Clear all + Undo·Redo(`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`). 진입 기본 도구는 선택. SVG 오버레이가 zoom과 동기화. **ephemeral** — 파일 전환 또는 편집 진입 시 자동 클리어, 어디에도 저장되지 않음 |
 | 태스크 체크박스 토글 | 박스 클릭 | `- [ ]` / `- [x]`를 디스크에 즉시 round-trip. optimistic write, 409 conflict 시 자동 롤백. `-` / `*` / `+` 및 ordered list 모두 지원 |
 | 우클릭 컨텍스트 메뉴 | 마우스 우클릭 | 프리뷰: `Edit / Find / Start drawing`. 편집 모드: `Done / Find / Stop drawing` |
-
-#### 기존 위키와의 관계
-
-- `vaultFilePaths`가 지정된 경우 vault-injector 경로로 파일 내용을 직접 `<long_term_memory>` 블록에 직렬화
-- `vaultFilePaths`가 없으면 기존 DB 노드 기반 memory-injector로 폴백
-- 두 시스템은 독립적 — 기존 DB 위키 데이터는 그대로 유지됨
 
 ### 34. 내 일정 (My Schedule)
 
@@ -1387,24 +1356,6 @@ git worktree prune   # 깨진 worktree 정리
 | DELETE | /api/favorites/:id | 즐겨찾기 삭제 |
 | POST | /api/favorites/:id/launch | 즐겨찾기 실행 |
 | POST | /api/favorites/browse-file | 서버 호스트에서 OS 네이티브 "파일 열기" 다이얼로그 → 선택 경로 반환 (웹/앱 공통) |
-| GET | /api/projects/:id/memory/graph | Wiki 그래프 조회 |
-| GET | /api/projects/:id/memory/nodes | Wiki 항목 목록 |
-| POST | /api/projects/:id/memory/nodes | Wiki 항목 생성 |
-| PUT | /api/memory/nodes/:nodeId | Wiki 항목 수정 |
-| DELETE | /api/memory/nodes/:nodeId | Wiki 항목 삭제 |
-| PUT | /api/memory/nodes/:nodeId/position | Wiki 항목 위치 업데이트 |
-| POST | /api/projects/:id/memory/edges | Wiki 관계 생성 |
-| PUT | /api/memory/edges/:edgeId | Wiki 관계 수정 |
-| DELETE | /api/memory/edges/:edgeId | Wiki 관계 삭제 |
-| POST | /api/projects/:id/memory/preview | Wiki 주입 프리뷰 |
-| POST | /api/projects/:id/memory/raw-files/open | 원본 파일 열기/reveal |
-| DELETE | /api/projects/:id/memory/raw-files | 원본 파일 삭제 (derived 노드 source_path만 unlink, 노드 본문 보존) |
-| POST | /api/memory/nodes/:keepId/merge | 두 항목 병합 (edge redirect + wikilink rewrite + tag union) |
-| POST | /api/projects/:id/memory/assets | 위키 본문 이미지 업로드 (`.clitrigger/wiki-assets/`) |
-| GET | /api/projects/:id/memory/assets/:filename | 위키 자산(이미지) serve |
-| GET | /api/projects/:id/memory/disk-diff | DB ↔ `.clitrigger/wiki/` 디스크 변경 비교 |
-| POST | /api/projects/:id/memory/export | DB → `.clitrigger/wiki/<entity>/<slug>.md` 일방향 익스포트 |
-| GET | /api/projects/:id/memory/logs | Activity 로그 조회 (ingest/lint/retrieve/merge 이벤트, 필터 + severity) |
 | GET | /api/projects/:id/vault/files | Vault `.md` 파일 스캔 (재귀, frontmatter + wikilink 파싱) |
 | GET | /api/projects/:id/vault/graph | Vault wikilink 그래프 (노드 + 엣지) |
 | GET | /api/projects/:id/vault/file | Vault 파일 읽기 (`?path=<rel>`, `.md` 제한 + traversal 가드) |
@@ -1519,16 +1470,6 @@ git worktree prune   # 깨진 worktree 정리
 | POST | /api/discussions/:id/cleanup | 토론 워크트리 정리 |
 | POST | /api/discussions/:id/extract-planner-items | 토론 트랜스크립트에서 액션 아이템 LLM 추출 (preview, 비저장) |
 | POST | /api/discussions/:id/convert-to-planner | 추출/편집된 액션 아이템을 Planner로 영속 |
-| GET | /api/projects/:id/memory/graph | 프로젝트 메모리 그래프(노드+엣지) 조회 |
-| GET | /api/projects/:id/memory/nodes | 메모리 노드 목록 |
-| POST | /api/projects/:id/memory/nodes | 메모리 노드 생성 |
-| PUT | /api/memory/nodes/:nodeId | 메모리 노드 수정 |
-| PUT | /api/memory/nodes/:nodeId/position | 메모리 노드 위치 업데이트 (그래프 드래그) |
-| DELETE | /api/memory/nodes/:nodeId | 메모리 노드 삭제 |
-| POST | /api/projects/:id/memory/edges | 메모리 엣지 생성 |
-| PUT | /api/memory/edges/:edgeId | 메모리 엣지 수정 |
-| DELETE | /api/memory/edges/:edgeId | 메모리 엣지 삭제 |
-| POST | /api/projects/:id/memory/preview | 모드+노드 ID로 `<long_term_memory>` 프롬프트 블록 미리보기 |
 | GET | /api/harness/:projectId | 프로젝트의 Claude/Antigravity/Codex 설정 요약 |
 | GET | /api/harness/:projectId/:cli | CLI별 settings/memory/MCP 통합 조회 |
 | PUT | /api/harness/:projectId/:cli/settings | CLI settings 저장 (deep-merge, atomic write) |
