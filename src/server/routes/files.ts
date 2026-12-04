@@ -5,7 +5,7 @@ import { osOpenPath } from '../utils/open-path.js';
 import { isRealpathWithinRoot } from '../utils/path-safety.js';
 import { getProjectById, type Project } from '../db/queries.js';
 import { loadVaultIgnore } from '../services/file-scanner.js';
-import { resolveVaultPath, parseVaultLinks, moveVaultPathTags, LINK_PREFIX, type VaultLink } from '../services/vault-roots.js';
+import { resolveVaultPath, projectVaultLinks, moveVaultPathTags, LINK_PREFIX, type VaultLink } from '../services/vault-roots.js';
 
 const router = Router();
 
@@ -56,6 +56,8 @@ interface FileEntry {
   ignored: boolean;
   // Set on the virtual `@alias` entries of linked doc folders: the real folder path.
   linkPath?: string;
+  // An agent memory folder linked by default: it can't be unlinked.
+  builtinLink?: boolean;
 }
 
 // GET /api/projects/:id/files?path=<rel>&showHidden=1
@@ -117,12 +119,12 @@ router.get('/:id/files', (req: Request<{ id: string }>, res: Response) => {
     }
 
     if (!safe.link && !safe.rel) {
-      for (const link of parseVaultLinks(safe.project.vault_links)) {
+      for (const link of projectVaultLinks(safe.project)) {
         let mtime: number | null = null;
         try {
           mtime = fs.statSync(link.path).mtimeMs;
         } catch { /* unreachable folder (unplugged drive) — still listed */ }
-        entries.push({ name: LINK_PREFIX + link.alias, type: 'directory', size: null, mtime, hidden: false, ignored: false, linkPath: link.path });
+        entries.push({ name: LINK_PREFIX + link.alias, type: 'directory', size: null, mtime, hidden: false, ignored: false, linkPath: link.path, builtinLink: link.builtin });
       }
     }
 

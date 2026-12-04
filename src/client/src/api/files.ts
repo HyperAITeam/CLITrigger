@@ -11,6 +11,8 @@ export interface FileEntry {
   ignored?: boolean;
   // Set on the virtual `@alias` root entries of linked doc folders: the real folder path.
   linkPath?: string;
+  // An agent memory folder linked by default: it can't be unlinked.
+  builtinLink?: boolean;
 }
 
 export interface ListFilesResult {

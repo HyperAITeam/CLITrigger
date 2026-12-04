@@ -9,9 +9,15 @@ const { getDatabase, closeDatabase } = await import('../../db/connection.js');
 const queries = await import('../../db/queries.js');
 const {
   resolveVaultPath, scanProjectVault, normalizeVaultLinks, getProjectVaultTags, setVaultPathTags, moveVaultPathTags,
+  parseVaultLinks,
 } = await import('../vault-roots.js');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-roots-'));
+// Agent memory folders are looked up under these; keep the real ones out.
+const agentHome = path.join(tmp, 'home');
+process.env.HOME = process.env.USERPROFILE = agentHome;
+process.env.CLAUDE_CONFIG_DIR = path.join(agentHome, '.claude');
+process.env.CODEX_HOME = path.join(agentHome, '.codex');
 const projA = path.join(tmp, 'a');
 const projB = path.join(tmp, 'b');
 const shared = path.join(tmp, 'shared');
@@ -68,5 +74,25 @@ describe('linked doc folders', () => {
     expect(err([{ alias: 'a/b', path: shared }])).toMatch(/Invalid alias/);
     const stored = JSON.parse(a.vault_links!);
     expect(normalizeVaultLinks(JSON.stringify(stored), { ...a, path: path.join(tmp, 'missing') })).toEqual({ value: a.vault_links });
+  });
+});
+
+describe('agent memory folders', () => {
+  it('links existing agent memory folders by default without storing them', async () => {
+    const claudeMemory = path.join(agentHome, '.claude', 'projects', path.resolve(projB).replace(/[^a-zA-Z0-9]/g, '-'), 'memory');
+    const codexMemory = path.join(agentHome, '.codex', 'memories');
+    fs.mkdirSync(claudeMemory, { recursive: true });
+    fs.mkdirSync(codexMemory, { recursive: true });
+    fs.writeFileSync(path.join(claudeMemory, 'MEMORY.md'), '- note');
+    fs.writeFileSync(path.join(codexMemory, 'memory_summary.md'), 'summary');
+
+    const b = queries.getProjectById('pb')!;
+    expect((await scanProjectVault(b)).map((f) => f.relativePath).sort())
+      .toEqual(['@claude-memory/MEMORY.md', '@codex-memory/memory_summary.md', '@docs/spec.md']);
+    expect(resolveVaultPath(b, '@claude-memory/MEMORY.md')!.abs).toBe(path.resolve(claudeMemory, 'MEMORY.md'));
+    expect(parseVaultLinks(b.vault_links).map((l) => l.alias)).toEqual(['docs']);
+    // Claude memory is per project; another project doesn't see this one's.
+    const a = queries.getProjectById('pa')!;
+    expect(resolveVaultPath(a, '@claude-memory/MEMORY.md')!.root).toBe(path.resolve(projA));
   });
 });

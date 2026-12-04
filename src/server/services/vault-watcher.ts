@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { broadcaster } from '../websocket/broadcaster.js';
 import { getProjectById, type Project } from '../db/queries.js';
 import { DEFAULT_EXCLUDES, invalidateVaultRoot, setVaultRootWatched, touchesVaultDir } from './file-scanner.js';
-import { parseVaultLinks } from './vault-roots.js';
+import { projectVaultLinks } from './vault-roots.js';
 
 // Throttle window for change broadcasts. Clients rescan the whole tree on
 // each event, so one coalesced event per window is enough.
@@ -155,7 +155,7 @@ export function affectsVaultScan(filename: string | null): boolean {
 export const vaultWatcher = new FsChangeWatcher(
   'vault:changed',
   (parts) => !parts.some((part) => DEFAULT_EXCLUDES.includes(part)),
-  (project) => [project.path, ...parseVaultLinks(project.vault_links).map((link) => link.path)],
+  (project) => [project.path, ...projectVaultLinks(project).map((link) => link.path)],
   {
     opened: (roots) => roots.forEach((r) => setVaultRootWatched(r, true)),
     closed: (roots) => roots.forEach((r) => setVaultRootWatched(r, false)),

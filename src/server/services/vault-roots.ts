@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import * as queries from '../db/queries.js';
 import { scanVault, type VaultFile } from './file-scanner.js';
@@ -16,9 +17,37 @@ export interface VaultLink {
   alias: string;
   /** Canonical absolute folder path, forward slashes. */
   path: string;
+  /** An agent CLI's memory folder linked by default (never stored, can't be unlinked). */
+  builtin?: true;
 }
 
 type VaultProject = Pick<queries.Project, 'id' | 'path' | 'vault_links'>;
+
+// Each agent CLI's own auto-memory folder, linked into every project by
+// default so its memory shows up in the Documents tab. Computed, not stored in
+// vault_links: the MCP doc-writing flow picks a vault_links folder to write
+// into, and agent memory must not become that target. Shown only when it exists.
+function agentMemoryLinks(projectPath: string): VaultLink[] {
+  const home = os.homedir();
+  const project = path.resolve(projectPath);
+  const candidates = [
+    // ponytail: Claude names the folder after the project path with every non-alphanumeric
+    // char as '-'; if that differs (e.g. very long paths) the folder isn't found and isn't linked.
+    { alias: 'claude-memory', dir: path.join(process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), 'memory') },
+    { alias: 'codex-memory', dir: path.join(process.env.CODEX_HOME || path.join(home, '.codex'), 'memories') },
+    { alias: 'antigravity-knowledge', dir: path.join(home, '.gemini', 'antigravity-cli', 'knowledge') },
+  ];
+  return candidates
+    .filter(({ dir }) => fs.existsSync(dir) && !isInside(dir, project) && !isInside(project, dir))
+    .map(({ alias, dir }) => ({ alias, path: tagKey(dir), builtin: true }));
+}
+
+/** Stored linked folders plus the agent memory folders (a stored alias or folder wins). */
+export function projectVaultLinks(project: Pick<queries.Project, 'path' | 'vault_links'>): VaultLink[] {
+  const stored = parseVaultLinks(project.vault_links);
+  const taken = (link: VaultLink) => stored.some((s) => s.alias.toLowerCase() === link.alias.toLowerCase() || s.path === link.path);
+  return [...stored, ...agentMemoryLinks(project.path).filter((link) => !taken(link))];
+}
 
 export function parseVaultLinks(raw: string | null | undefined): VaultLink[] {
   if (!raw) return [];
@@ -49,7 +78,7 @@ export function resolveVaultPath(project: VaultProject, vaultPath: string): Reso
   const slash = rel.indexOf('/');
   const head = slash < 0 ? rel : rel.slice(0, slash);
   if (head.startsWith(LINK_PREFIX)) {
-    link = parseVaultLinks(project.vault_links).find((l) => LINK_PREFIX + l.alias === head) ?? null;
+    link = projectVaultLinks(project).find((l) => LINK_PREFIX + l.alias === head) ?? null;
     if (link) {
       root = link.path;
       rel = slash < 0 ? '' : rel.slice(slash + 1);
@@ -64,7 +93,7 @@ export function resolveVaultPath(project: VaultProject, vaultPath: string): Reso
 
 /** Project docs plus every linked folder's docs (paths prefixed `@alias/`). */
 export async function scanProjectVault(project: VaultProject, excludePatterns?: string[]): Promise<VaultFile[]> {
-  const links = parseVaultLinks(project.vault_links);
+  const links = projectVaultLinks(project);
   const [files, ...linked] = await Promise.all([
     scanVault(project.path, excludePatterns),
     ...links.map((link) => scanVault(link.path, excludePatterns)),
@@ -83,7 +112,7 @@ const tagKey = (abs: string) => abs.replace(/\\/g, '/');
 
 export function getProjectVaultTags(project: VaultProject): { files: Record<string, string[]>; colors: Record<string, string> } {
   const tags = queries.getVaultTags(project.id);
-  for (const link of parseVaultLinks(project.vault_links)) {
+  for (const link of projectVaultLinks(project)) {
     const base = `${LINK_PREFIX}${link.alias}`;
     for (const [rel, list] of Object.entries(queries.getLinkedVaultTags(tagKey(path.resolve(link.path))))) {
       tags.files[rel ? `${base}/${rel}` : base] = list;

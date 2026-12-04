@@ -553,9 +553,10 @@ function ContextMenu({ state, projectId, realPaths, isPinned, onTogglePin, onHid
       {/* When the entry is hidden specifically by a .vaultignore pattern,
           offer to unhide (remove the pattern) instead of hide. Dotfiles /
           DEFAULT_HIDDEN aren't `ignored`, so they keep the plain "hide".
-          A linked folder's own `@alias` entry can't be hidden, only unlinked. */}
+          A linked folder's own `@alias` entry can't be hidden, only unlinked
+          (an agent memory folder linked by default can't be either). */}
       {state.entry.linkPath ? (
-        <button
+        !state.entry.builtinLink && <button
           type="button"
           onClick={() => { onUnlinkFolder(); onClose(); }}
           className="w-full text-left px-3 py-1.5 hover:bg-warm-100 text-status-error flex items-center gap-2"
