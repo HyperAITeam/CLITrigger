@@ -108,6 +108,8 @@ export function loadVaultIgnore(projectRoot: string): Ignore {
     const txt = fs.readFileSync(path.join(projectRoot, '.vaultignore'), 'utf-8');
     ig.add(txt);
   } catch { /* absent or unreadable — empty ignore */ }
+  // The project's .clitrigger docs folder is always shown (its contents still follow the rules).
+  ig.add('!/.clitrigger/');
   return ig;
 }
 

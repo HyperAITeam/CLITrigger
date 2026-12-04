@@ -9,7 +9,7 @@ const { getDatabase, closeDatabase } = await import('../../db/connection.js');
 const queries = await import('../../db/queries.js');
 const {
   resolveVaultPath, scanProjectVault, normalizeVaultLinks, getProjectVaultTags, setVaultPathTags, moveVaultPathTags,
-  parseVaultLinks,
+  parseVaultLinks, ensureAppDocsDir,
 } = await import('../vault-roots.js');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-roots-'));
@@ -74,6 +74,23 @@ describe('linked doc folders', () => {
     expect(err([{ alias: 'a/b', path: shared }])).toMatch(/Invalid alias/);
     const stored = JSON.parse(a.vault_links!);
     expect(normalizeVaultLinks(JSON.stringify(stored), { ...a, path: path.join(tmp, 'missing') })).toEqual({ value: a.vault_links });
+  });
+});
+
+describe('.clitrigger docs folder', () => {
+  it('is created for an existing project folder only, and .vaultignore cannot hide it', async () => {
+    const projD = path.join(tmp, 'd');
+    fs.mkdirSync(projD);
+    ensureAppDocsDir(projD);
+    ensureAppDocsDir(path.join(tmp, 'missing'));
+    expect(fs.existsSync(path.join(projD, '.clitrigger'))).toBe(true);
+    expect(fs.existsSync(path.join(tmp, 'missing'))).toBe(false);
+
+    fs.writeFileSync(path.join(projD, '.clitrigger', 'note.md'), 'kept');
+    fs.writeFileSync(path.join(projD, 'other.md'), 'hidden');
+    fs.writeFileSync(path.join(projD, '.vaultignore'), '.clitrigger/\nother.md\n');
+    const d = { id: 'pd', path: projD, vault_links: null };
+    expect((await scanProjectVault(d)).map((f) => f.relativePath).filter((p) => !p.startsWith('@'))).toEqual(['.clitrigger/note.md']);
   });
 });
 

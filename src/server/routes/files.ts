@@ -5,7 +5,7 @@ import { osOpenPath } from '../utils/open-path.js';
 import { isRealpathWithinRoot } from '../utils/path-safety.js';
 import { getProjectById, type Project } from '../db/queries.js';
 import { loadVaultIgnore } from '../services/file-scanner.js';
-import { resolveVaultPath, projectVaultLinks, moveVaultPathTags, LINK_PREFIX, type VaultLink } from '../services/vault-roots.js';
+import { resolveVaultPath, projectVaultLinks, moveVaultPathTags, LINK_PREFIX, APP_DOCS_DIR, type VaultLink } from '../services/vault-roots.js';
 
 const router = Router();
 
@@ -58,6 +58,8 @@ interface FileEntry {
   linkPath?: string;
   // An agent memory folder linked by default: it can't be unlinked.
   builtinLink?: boolean;
+  // The project's `.clitrigger` docs folder: always shown, can't be hidden.
+  appDocs?: boolean;
 }
 
 // GET /api/projects/:id/files?path=<rel>&showHidden=1
@@ -99,7 +101,8 @@ router.get('/:id/files', (req: Request<{ id: string }>, res: Response) => {
       // Matched against the .vaultignore of the folder's own root.
       const rel = (safe.rel ? `${safe.rel}/${d.name}` : d.name).replace(/\\/g, '/');
       const ignored = ig.ignores(d.isDirectory() ? rel + '/' : rel);
-      const hidden = d.name.startsWith('.') || DEFAULT_HIDDEN.has(d.name) || ignored;
+      const appDocs = !safe.link && !safe.rel && d.name === APP_DOCS_DIR;
+      const hidden = !appDocs && (d.name.startsWith('.') || DEFAULT_HIDDEN.has(d.name) || ignored);
       if (!showHidden && (DEFAULT_HIDDEN.has(d.name) || ignored)) continue;
 
       let type: FileEntry['type'] = 'other';
@@ -115,7 +118,7 @@ router.get('/:id/files', (req: Request<{ id: string }>, res: Response) => {
         mtime = child.mtimeMs;
       } catch { /* skip stat failures (permission denied, broken symlink) */ }
 
-      entries.push({ name: d.name, type, size, mtime, hidden, ignored });
+      entries.push({ name: d.name, type, size, mtime, hidden, ignored, ...(appDocs ? { appDocs } : {}) });
     }
 
     if (!safe.link && !safe.rel) {

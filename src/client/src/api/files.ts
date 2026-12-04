@@ -13,6 +13,8 @@ export interface FileEntry {
   linkPath?: string;
   // An agent memory folder linked by default: it can't be unlinked.
   builtinLink?: boolean;
+  // The project's `.clitrigger` docs folder: always shown, can't be hidden.
+  appDocs?: boolean;
 }
 
 export interface ListFilesResult {

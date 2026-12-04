@@ -88,7 +88,7 @@ function TreeRow({
   return (
     <button
       type="button"
-      draggable={!entry.linkPath}
+      draggable={!entry.linkPath && !entry.appDocs}
       onDragStart={(e) => {
         e.dataTransfer.setData(DND_PATH_TYPE, fullPath);
         e.dataTransfer.setData('text/plain', fullPath);
@@ -109,7 +109,7 @@ function TreeRow({
           : isSelected ? 'bg-accent/15 text-warm-800' : 'hover:bg-warm-100 text-warm-700'
       }`}
       style={{ paddingLeft: 4 + depth * 12 }}
-      title={missingLink ? `${entry.name} — ${t('files.linkMissing')}` : entry.name}
+      title={missingLink ? `${entry.name} — ${t('files.linkMissing')}` : entry.appDocs ? `${entry.name} — ${t('files.appDocsHint')}` : entry.name}
     >
       {isDir ? (
         expanded
@@ -573,7 +573,7 @@ function ContextMenu({ state, projectId, realPaths, isPinned, onTogglePin, onHid
           <Eye className="w-3.5 h-3.5" />
           <span>{t('files.unhide')}</span>
         </button>
-      ) : (
+      ) : !state.entry.appDocs && (
         <button
           type="button"
           onClick={() => { onHide(); onClose(); }}
@@ -986,7 +986,7 @@ export function FileExplorerPanel({ projectId, activeFile, onSelectFile, onVault
           realPaths={menuTargets.map((target) => toRealPath(target.path))}
           isPinned={menuTargets.every((target) => pinnedPaths.has(target.path))}
           onTogglePin={() => togglePin(menuTargets)}
-          onHide={() => handleHide(menuTargets.filter((target) => !target.entry.linkPath && !target.entry.ignored))}
+          onHide={() => handleHide(menuTargets.filter((target) => !target.entry.linkPath && !target.entry.ignored && !target.entry.appDocs))}
           onUnhide={() => handleUnhide(menuTargets.filter((target) => target.entry.ignored))}
           onLinkFolder={handleLinkFolder}
           onUnlinkFolder={() => handleUnlinkFolder(menuTargets.filter((target) => target.entry.linkPath).map((target) => target.entry))}

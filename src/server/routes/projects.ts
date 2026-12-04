@@ -12,7 +12,7 @@ import { parseLoopConfig } from '../services/task-loop.js';
 import { isSvnRepository } from '../lib/svn.js';
 import { cleanupProjectImages } from './images.js';
 import { broadcaster } from '../websocket/broadcaster.js';
-import { normalizeVaultLinks } from '../services/vault-roots.js';
+import { normalizeVaultLinks, ensureAppDocsDir } from '../services/vault-roots.js';
 import { vaultWatcher } from '../services/vault-watcher.js';
 
 const router = Router();
@@ -256,6 +256,7 @@ router.post('/', async (req: Request, res: Response) => {
     // Users enable it later via Settings → "Enable SVN" which triggers detection.
     const vcsType: string | null = isGitRepo ? 'git' : null;
     const project = createProject(name, safePath, default_branch, isGitRepo ? 1 : 0, vcsType);
+    ensureAppDocsDir(safePath);
     broadcaster.broadcast({ type: 'projects:changed' });
     res.status(201).json(project);
   } catch (err: unknown) {
@@ -427,6 +428,7 @@ router.put('/:id', async (req: Request<{ id: string }>, res: Response) => {
         return;
       }
       safePath = pathCheck.resolved;
+      ensureAppDocsDir(safePath!);
     }
 
     const project = updateProject(req.params.id, {

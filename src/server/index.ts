@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import { getDatabase } from './db/connection.js';
 import { getTodosByStatus, updateTodoStatus, updateTodo, cleanOldLogs, getAllProjects, getDiscussionsByStatus, updateDiscussionStatus, updateDiscussion, getSessionsByStatus, updateSessionStatus, updateSession } from './db/queries.js';
 import { migrateAllProjectWikis } from './services/wiki-migration.js';
+import { ensureAppDocsDir } from './services/vault-roots.js';
 import { initAuth } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
 import projectsRouter from './routes/projects.js';
@@ -188,6 +189,9 @@ for (const p of getAllProjects()) {
 
 // One-time: write the retired DB wiki out as .clitrigger/wiki/ md files
 migrateAllProjectWikis();
+
+// Every project has a .clitrigger docs folder (projects registered before it was created on setup).
+for (const p of getAllProjects()) ensureAppDocsDir(p.path);
 
 // Auto-cleanup old logs (default 30 days)
 const LOG_RETENTION_DAYS = parseInt(process.env.LOG_RETENTION_DAYS || '30', 10);

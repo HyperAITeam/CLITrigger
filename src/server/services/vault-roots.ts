@@ -11,6 +11,16 @@ import { scanVault, type VaultFile } from './file-scanner.js';
 // folder is its own root — its own .vaultignore, and app tags stored by
 // absolute path so every project linking it shares them.
 export const LINK_PREFIX = '@';
+
+/** CLITrigger's own docs folder in every project, always shown in the Documents tab. */
+export const APP_DOCS_DIR = '.clitrigger';
+
+/** Creates <project>/.clitrigger; skipped when the project folder is missing (unplugged drive). */
+export function ensureAppDocsDir(projectPath: string): void {
+  try {
+    if (fs.existsSync(projectPath)) fs.mkdirSync(path.join(projectPath, APP_DOCS_DIR), { recursive: true });
+  } catch { /* read-only folder: the tab just doesn't show it */ }
+}
 const ALIAS_RE = /^[\p{L}\p{N}_.-]{1,40}$/u;
 
 export interface VaultLink {
