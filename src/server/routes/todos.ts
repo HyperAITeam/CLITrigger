@@ -45,7 +45,7 @@ router.post('/projects/:id/todos', (req: Request<{ id: string }>, res: Response)
 
     // The UI has no model picker (no model list to maintain). An explicit
     // cli_model (MCP create_todo) goes to the CLI as-is; omitted = CLI default.
-    const { title, description, priority, cli_tool, cli_model, depends_on, max_turns, use_worktree, memory_inject_mode, memory_node_ids, memory_raw_file_paths, loop_config } = req.body;
+    const { title, description, priority, cli_tool, cli_model, depends_on, max_turns, use_worktree, memory_inject_mode, memory_raw_file_paths, loop_config } = req.body;
     if (!title) {
       res.status(400).json({ error: 'title is required' });
       return;
@@ -79,11 +79,8 @@ router.post('/projects/:id/todos', (req: Request<{ id: string }>, res: Response)
     const parsedMaxTurns = max_turns != null ? parseInt(max_turns, 10) : undefined;
     const normalizedUseWorktree = use_worktree === 0 || use_worktree === 1 ? use_worktree : null;
     const normalizedMemMode = memory_inject_mode === 'all' || memory_inject_mode === 'selected' || memory_inject_mode === 'auto' ? memory_inject_mode : 'none';
-    const normalizedMemIds = Array.isArray(memory_node_ids)
-      ? (memory_node_ids.length > 0 ? JSON.stringify(memory_node_ids.map(String)) : null)
-      : (typeof memory_node_ids === 'string' && memory_node_ids ? memory_node_ids : null);
     const normalizedRawFilePaths = normalizeRawFilePaths(memory_raw_file_paths);
-    const todo = createTodo(projectId, title, description, priority, cli_tool, cli_model || undefined, undefined, depends_on, parsedMaxTurns || undefined, normalizedUseWorktree, normalizedMemMode, normalizedMemIds, normalizedRawFilePaths === undefined ? null : normalizedRawFilePaths);
+    const todo = createTodo(projectId, title, description, priority, cli_tool, cli_model || undefined, undefined, depends_on, parsedMaxTurns || undefined, normalizedUseWorktree, normalizedMemMode, normalizedRawFilePaths === undefined ? null : normalizedRawFilePaths);
     const saved = normalizedLoop ? (updateTodo(todo.id, { loop_config: normalizedLoop }) ?? todo) : todo;
     // Lets the UI list todos created elsewhere (e.g. MCP create_todo).
     broadcaster.broadcast({ type: 'todo:created', todo: saved });
@@ -121,7 +118,7 @@ router.put('/todos/:id', (req: Request<{ id: string }>, res: Response) => {
       return;
     }
 
-    const { title, description, priority, cli_tool, depends_on, max_turns, position_x, position_y, use_worktree, memory_inject_mode, memory_node_ids, memory_raw_file_paths, loop_config } = req.body;
+    const { title, description, priority, cli_tool, depends_on, max_turns, position_x, position_y, use_worktree, memory_inject_mode, memory_raw_file_paths, loop_config } = req.body;
     const normalizedLoop = normalizeLoopConfig(loop_config);
     if (normalizedLoop === false) {
       res.status(400).json({ error: 'Invalid loop_config: maxRounds (1-50) is required' });
@@ -136,11 +133,6 @@ router.put('/todos/:id', (req: Request<{ id: string }>, res: Response) => {
     const normalizedMemMode = memory_inject_mode === undefined
       ? undefined
       : (memory_inject_mode === 'all' || memory_inject_mode === 'selected' || memory_inject_mode === 'auto' ? memory_inject_mode : 'none');
-    const normalizedMemIds = memory_node_ids === undefined
-      ? undefined
-      : Array.isArray(memory_node_ids)
-        ? (memory_node_ids.length > 0 ? JSON.stringify(memory_node_ids.map(String)) : null)
-        : (typeof memory_node_ids === 'string' && memory_node_ids ? memory_node_ids : null);
     const normalizedRawFilePaths = normalizeRawFilePaths(memory_raw_file_paths);
     const todo = updateTodo(req.params.id, {
       title, description, priority, cli_tool, depends_on, position_x, position_y,
@@ -149,7 +141,6 @@ router.put('/todos/:id', (req: Request<{ id: string }>, res: Response) => {
       ...(parsedMaxTurns !== undefined ? { max_turns: parsedMaxTurns } : {}),
       ...(normalizedUseWorktree !== undefined ? { use_worktree: normalizedUseWorktree } : {}),
       ...(normalizedMemMode !== undefined ? { memory_inject_mode: normalizedMemMode } : {}),
-      ...(normalizedMemIds !== undefined ? { memory_node_ids: normalizedMemIds } : {}),
       ...(normalizedRawFilePaths !== undefined ? { memory_raw_file_paths: normalizedRawFilePaths } : {}),
       ...(normalizedLoop !== undefined ? { loop_config: normalizedLoop } : {}),
     });

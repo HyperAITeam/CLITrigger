@@ -17,14 +17,14 @@ export function parseLoopConfig(raw: string | null | undefined): LoopConfig | nu
 
 export function createTodo(
   projectId: string,
-  data: { title: string; description?: string; priority?: number; cli_tool?: string; depends_on?: string; max_turns?: number | null; use_worktree?: number | null; memory_inject_mode?: 'none' | 'all' | 'selected' | 'auto'; memory_node_ids?: string[]; memory_raw_file_paths?: string[]; loop_config?: LoopConfig | null }
+  data: { title: string; description?: string; priority?: number; cli_tool?: string; depends_on?: string; max_turns?: number | null; use_worktree?: number | null; memory_inject_mode?: 'none' | 'all' | 'selected' | 'auto'; memory_raw_file_paths?: string[]; loop_config?: LoopConfig | null }
 ): Promise<Todo> {
   return post(`/api/projects/${projectId}/todos`, data);
 }
 
 export function updateTodo(
   id: string,
-  data: { title?: string; description?: string; priority?: number; cli_tool?: string; depends_on?: string | null; max_turns?: number | null; position_x?: number; position_y?: number; use_worktree?: number | null; memory_inject_mode?: 'none' | 'all' | 'selected' | 'auto'; memory_node_ids?: string[]; memory_raw_file_paths?: string[]; loop_config?: LoopConfig | null }
+  data: { title?: string; description?: string; priority?: number; cli_tool?: string; depends_on?: string | null; max_turns?: number | null; position_x?: number; position_y?: number; use_worktree?: number | null; memory_inject_mode?: 'none' | 'all' | 'selected' | 'auto'; memory_raw_file_paths?: string[]; loop_config?: LoopConfig | null }
 ): Promise<Todo> {
   return put(`/api/todos/${id}`, data);
 }

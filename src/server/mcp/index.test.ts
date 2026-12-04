@@ -172,7 +172,7 @@ describe('MCP endpoint', () => {
     const cases: { name: string; arguments: Record<string, string>; expected: string[] }[] = [
       { name: 'handoff', arguments: { instruction: '테스트만 돌리기' }, expected: ['list_projects', 'create_session', '테스트만 돌리기'] },
       { name: 'delegate', arguments: { scope: 'UI만' }, expected: ['list_projects', 'create_todo', 'use_worktree=false', 'UI만'] },
-      { name: 'remember', arguments: { topic: '포트 함정' }, expected: ['list_projects', 'vault_links', '.clitrigger/wiki/', 'frontmatter', '포트 함정'] },
+      { name: 'remember', arguments: { topic: '포트 함정' }, expected: ['list_projects', 'vault_links', '.clitrigger/', 'frontmatter', '포트 함정'] },
       { name: 'status', arguments: {}, expected: ['list_projects', 'list_todos', 'get_todo_logs'] },
       { name: 'review', arguments: { hours: '48' }, expected: ['get_review_queue', 'hours=48', 'get_todo_diff', 'continue_todo'] },
       { name: 'tidy-docs', arguments: { folder: '@common' }, expected: ['vault_links', 'list_vault_files', 'prefix=@common', 'move_vault_file'] },

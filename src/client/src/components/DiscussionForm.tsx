@@ -15,7 +15,6 @@ export interface DiscussionFormValues {
   auto_implement: boolean;
   implement_agent_id: string;
   memory_inject_mode: MemoryInjectMode;
-  memory_node_ids: string[];
   memory_raw_file_paths: string[];
   use_worktree: boolean;
 }
@@ -42,7 +41,6 @@ const DEFAULT_VALUES: DiscussionFormValues = {
   auto_implement: false,
   implement_agent_id: '',
   memory_inject_mode: 'none',
-  memory_node_ids: [],
   memory_raw_file_paths: [],
   use_worktree: true,
 };
@@ -125,7 +123,6 @@ export default function DiscussionForm({
       auto_implement: allowAdvancedFields ? values.auto_implement : false,
       implement_agent_id: allowAdvancedFields && values.auto_implement ? values.implement_agent_id : undefined,
       memory_inject_mode: allowAdvancedFields ? values.memory_inject_mode : 'none',
-      memory_node_ids: allowAdvancedFields && values.memory_inject_mode === 'selected' ? values.memory_node_ids : [],
       memory_raw_file_paths: allowAdvancedFields ? values.memory_raw_file_paths : [],
       // Only sent when the checkbox is shown (git repos); otherwise the stored value is left untouched.
       ...(isGitRepo ? { use_worktree: values.use_worktree } : {}),
@@ -358,7 +355,6 @@ export default function DiscussionForm({
                   setValues(prev => ({
                     ...prev,
                     memory_inject_mode: m as MemoryInjectMode,
-                    memory_node_ids: [],
                     memory_raw_file_paths: paths,
                   }));
                   setIncludeLinked(linked);

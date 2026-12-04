@@ -533,7 +533,7 @@ router.post('/planner/:id/convert-to-session', (req: Request<{ id: string }>, re
     const session = queries.createSession(
       item.project_id, item.title, item.description ?? undefined,
       cli_tool || undefined, undefined, !!use_worktree,
-      'none', null, null, null
+      'none', null, null
     );
 
     const updatedItem = queries.updatePlannerItem(req.params.id, {

@@ -13,7 +13,6 @@ import { useDialog } from '../hooks/useDialog';
 import * as sessionsApi from '../api/sessions';
 import * as projectsApi from '../api/projects';
 import * as tagsApi from '../api/sessionTags';
-import { parseMemoryNodeIds } from '../api/memory';
 
 function parseRawFilePaths(raw: string | null | undefined): string[] {
   if (!raw) return [];
@@ -242,7 +241,6 @@ export default function SessionList({
       cliTool: editingSession.cli_tool ?? '',
       useWorktree: editingSession.use_worktree === 1,
       memoryInjectMode: (editingSession.memory_inject_mode as MemoryInjectMode | null) ?? 'none',
-      memoryNodeIds: parseMemoryNodeIds(editingSession.memory_node_ids ?? null),
       memoryRawFilePaths: parseRawFilePaths(editingSession.memory_raw_file_paths ?? null),
       tagId: editingSession.tag_id ?? null,
     };
@@ -272,7 +270,6 @@ export default function SessionList({
     cliTool?: string,
     useWorktree?: boolean,
     memoryInjectMode?: MemoryInjectMode,
-    memoryNodeIds?: string[],
     memoryRawFilePaths?: string[],
     tagId?: string | null,
   ) => {
@@ -284,7 +281,6 @@ export default function SessionList({
         cli_tool: cliTool,
         use_worktree: useWorktree,
         memory_inject_mode: memoryInjectMode,
-        memory_node_ids: memoryNodeIds,
         memory_raw_file_paths: memoryRawFilePaths,
         tag_id: tagId ?? null,
       });
@@ -301,7 +297,6 @@ export default function SessionList({
     cliTool?: string,
     useWorktree?: boolean,
     memoryInjectMode?: MemoryInjectMode,
-    memoryNodeIds?: string[],
     memoryRawFilePaths?: string[],
     tagId?: string | null,
   ) => {
@@ -315,7 +310,6 @@ export default function SessionList({
         cli_tool: cliTool,
         use_worktree: useWorktree,
         memory_inject_mode: memoryInjectMode,
-        memory_node_ids: memoryNodeIds,
         memory_raw_file_paths: memoryRawFilePaths,
         tag_id: tagId ?? null,
       });

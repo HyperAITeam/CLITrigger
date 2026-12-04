@@ -25,7 +25,6 @@ export interface Project {
   auto_commit: number;
   show_token_usage: number;
   npm_auto_install: number;
-  memory_auto_ingest: number;
   auto_delegate: string | null;
   loop_defaults: string | null;
   vault_links: string | null;
@@ -72,7 +71,7 @@ export function getProjectById(id: string): Project | undefined {
   return db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Project | undefined;
 }
 
-export function updateProject(id: string, updates: Partial<Pick<Project, 'name' | 'path' | 'default_branch' | 'is_git_repo' | 'vcs_type' | 'svn_enabled' | 'hidden_tabs' | 'max_concurrent' | 'claude_model' | 'claude_options' | 'cli_tool' | 'cli_fallback_chain' | 'default_max_turns' | 'sandbox_mode' | 'session_sandbox_mode' | 'debug_logging' | 'use_worktree' | 'auto_commit' | 'show_token_usage' | 'npm_auto_install' | 'memory_auto_ingest' | 'auto_delegate' | 'loop_defaults' | 'vault_links' | 'color'>>): Project | undefined {
+export function updateProject(id: string, updates: Partial<Pick<Project, 'name' | 'path' | 'default_branch' | 'is_git_repo' | 'vcs_type' | 'svn_enabled' | 'hidden_tabs' | 'max_concurrent' | 'claude_model' | 'claude_options' | 'cli_tool' | 'cli_fallback_chain' | 'default_max_turns' | 'sandbox_mode' | 'session_sandbox_mode' | 'debug_logging' | 'use_worktree' | 'auto_commit' | 'show_token_usage' | 'npm_auto_install' | 'auto_delegate' | 'loop_defaults' | 'vault_links' | 'color'>>): Project | undefined {
   const db = getDatabase();
   const fields: string[] = [];
   const values: unknown[] = [];
@@ -97,7 +96,6 @@ export function updateProject(id: string, updates: Partial<Pick<Project, 'name' 
   if (updates.auto_commit !== undefined) { fields.push('auto_commit = ?'); values.push(updates.auto_commit); }
   if (updates.show_token_usage !== undefined) { fields.push('show_token_usage = ?'); values.push(updates.show_token_usage); }
   if (updates.npm_auto_install !== undefined) { fields.push('npm_auto_install = ?'); values.push(updates.npm_auto_install); }
-  if (updates.memory_auto_ingest !== undefined) { fields.push('memory_auto_ingest = ?'); values.push(updates.memory_auto_ingest); }
   if (updates.auto_delegate !== undefined) { fields.push('auto_delegate = ?'); values.push(updates.auto_delegate); }
   if (updates.loop_defaults !== undefined) { fields.push('loop_defaults = ?'); values.push(updates.loop_defaults); }
   if (updates.vault_links !== undefined) { fields.push('vault_links = ?'); values.push(updates.vault_links); }
@@ -184,7 +182,6 @@ export interface Todo {
   diff_lines: number | null;
   diff_files: number | null;
   memory_inject_mode: string | null;
-  memory_node_ids: string | null;
   memory_raw_file_paths: string | null;
   delegated_from: string | null;
   loop_config: string | null;
@@ -192,15 +189,15 @@ export interface Todo {
   updated_at: string;
 }
 
-export function createTodo(projectId: string, title: string, description?: string, priority = 0, cliTool?: string, cliModel?: string, scheduleId?: string, dependsOn?: string, maxTurns?: number, useWorktree?: number | null, memoryInjectMode?: string, memoryNodeIds?: string | null, memoryRawFilePaths?: string | null, delegatedFrom?: string): Todo {
+export function createTodo(projectId: string, title: string, description?: string, priority = 0, cliTool?: string, cliModel?: string, scheduleId?: string, dependsOn?: string, maxTurns?: number, useWorktree?: number | null, memoryInjectMode?: string, memoryRawFilePaths?: string | null, delegatedFrom?: string): Todo {
   const db = getDatabase();
   const id = uuidv4();
   const now = new Date().toISOString();
   const normalizedUseWorktree = useWorktree === 0 || useWorktree === 1 ? useWorktree : null;
   db.prepare(
-    `INSERT INTO todos (id, project_id, title, description, priority, cli_tool, cli_model, schedule_id, depends_on, max_turns, use_worktree, memory_inject_mode, memory_node_ids, memory_raw_file_paths, delegated_from, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, projectId, title, description ?? null, priority, cliTool ?? null, cliModel ?? null, scheduleId ?? null, dependsOn ?? null, maxTurns ?? null, normalizedUseWorktree, memoryInjectMode ?? 'none', memoryNodeIds ?? null, memoryRawFilePaths ?? null, delegatedFrom ?? null, now, now);
+    `INSERT INTO todos (id, project_id, title, description, priority, cli_tool, cli_model, schedule_id, depends_on, max_turns, use_worktree, memory_inject_mode, memory_raw_file_paths, delegated_from, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, projectId, title, description ?? null, priority, cliTool ?? null, cliModel ?? null, scheduleId ?? null, dependsOn ?? null, maxTurns ?? null, normalizedUseWorktree, memoryInjectMode ?? 'none', memoryRawFilePaths ?? null, delegatedFrom ?? null, now, now);
   return getTodoById(id)!;
 }
 
@@ -214,7 +211,7 @@ export function getTodoById(id: string): Todo | undefined {
   return db.prepare('SELECT * FROM todos WHERE id = ?').get(id) as Todo | undefined;
 }
 
-export function updateTodo(id: string, updates: Partial<Pick<Todo, 'title' | 'description' | 'priority' | 'branch_name' | 'worktree_path' | 'process_pid' | 'cli_tool' | 'cli_model' | 'images' | 'depends_on' | 'max_turns' | 'token_usage' | 'position_x' | 'position_y' | 'merged_from_branch' | 'context_switch_count' | 'execution_mode' | 'round_count' | 'total_cost_usd' | 'total_tokens' | 'use_worktree' | 'summary' | 'diff_lines' | 'diff_files' | 'memory_inject_mode' | 'memory_node_ids' | 'memory_raw_file_paths' | 'loop_config'>>): Todo | undefined {
+export function updateTodo(id: string, updates: Partial<Pick<Todo, 'title' | 'description' | 'priority' | 'branch_name' | 'worktree_path' | 'process_pid' | 'cli_tool' | 'cli_model' | 'images' | 'depends_on' | 'max_turns' | 'token_usage' | 'position_x' | 'position_y' | 'merged_from_branch' | 'context_switch_count' | 'execution_mode' | 'round_count' | 'total_cost_usd' | 'total_tokens' | 'use_worktree' | 'summary' | 'diff_lines' | 'diff_files' | 'memory_inject_mode' | 'memory_raw_file_paths' | 'loop_config'>>): Todo | undefined {
   const db = getDatabase();
   const fields: string[] = [];
   const values: unknown[] = [];
@@ -248,7 +245,6 @@ export function updateTodo(id: string, updates: Partial<Pick<Todo, 'title' | 'de
   if (updates.diff_lines !== undefined) { fields.push('diff_lines = ?'); values.push(updates.diff_lines); }
   if (updates.diff_files !== undefined) { fields.push('diff_files = ?'); values.push(updates.diff_files); }
   if (updates.memory_inject_mode !== undefined) { fields.push('memory_inject_mode = ?'); values.push(updates.memory_inject_mode); }
-  if (updates.memory_node_ids !== undefined) { fields.push('memory_node_ids = ?'); values.push(updates.memory_node_ids); }
   if (updates.memory_raw_file_paths !== undefined) { fields.push('memory_raw_file_paths = ?'); values.push(updates.memory_raw_file_paths); }
   if (updates.loop_config !== undefined) { fields.push('loop_config = ?'); values.push(updates.loop_config); }
 
@@ -788,7 +784,6 @@ export interface Discussion {
   auto_implement: number;
   implement_agent_id: string | null;
   memory_inject_mode: string | null;
-  memory_node_ids: string | null;
   memory_raw_file_paths: string | null;
   created_at: string;
   updated_at: string;
@@ -797,16 +792,16 @@ export interface Discussion {
 export function createDiscussion(
   projectId: string, title: string, description: string, agentIds: string[], maxRounds = 3,
   autoImplement = false, implementAgentId?: string,
-  memoryInjectMode: string = 'none', memoryNodeIds: string | null = null,
+  memoryInjectMode: string = 'none',
   memoryRawFilePaths: string | null = null, useWorktree: number | null = null
 ): Discussion {
   const db = getDatabase();
   const id = uuidv4();
   const now = new Date().toISOString();
   db.prepare(
-    `INSERT INTO discussions (id, project_id, title, description, max_rounds, agent_ids, auto_implement, implement_agent_id, memory_inject_mode, memory_node_ids, memory_raw_file_paths, use_worktree, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, projectId, title, description, maxRounds, JSON.stringify(agentIds), autoImplement ? 1 : 0, implementAgentId || null, memoryInjectMode, memoryNodeIds, memoryRawFilePaths, useWorktree, now, now);
+    `INSERT INTO discussions (id, project_id, title, description, max_rounds, agent_ids, auto_implement, implement_agent_id, memory_inject_mode, memory_raw_file_paths, use_worktree, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, projectId, title, description, maxRounds, JSON.stringify(agentIds), autoImplement ? 1 : 0, implementAgentId || null, memoryInjectMode, memoryRawFilePaths, useWorktree, now, now);
   return getDiscussionById(id)!;
 }
 
@@ -820,7 +815,7 @@ export function getDiscussionById(id: string): Discussion | undefined {
   return db.prepare('SELECT * FROM discussions WHERE id = ?').get(id) as Discussion | undefined;
 }
 
-export function updateDiscussion(id: string, updates: Partial<Pick<Discussion, 'title' | 'description' | 'current_round' | 'max_rounds' | 'current_agent_id' | 'branch_name' | 'worktree_path' | 'use_worktree' | 'process_pid' | 'agent_ids' | 'auto_implement' | 'implement_agent_id' | 'memory_inject_mode' | 'memory_node_ids' | 'memory_raw_file_paths'>>): Discussion | undefined {
+export function updateDiscussion(id: string, updates: Partial<Pick<Discussion, 'title' | 'description' | 'current_round' | 'max_rounds' | 'current_agent_id' | 'branch_name' | 'worktree_path' | 'use_worktree' | 'process_pid' | 'agent_ids' | 'auto_implement' | 'implement_agent_id' | 'memory_inject_mode' | 'memory_raw_file_paths'>>): Discussion | undefined {
   const db = getDatabase();
   const fields: string[] = [];
   const values: unknown[] = [];
@@ -838,7 +833,6 @@ export function updateDiscussion(id: string, updates: Partial<Pick<Discussion, '
   if (updates.auto_implement !== undefined) { fields.push('auto_implement = ?'); values.push(updates.auto_implement); }
   if (updates.implement_agent_id !== undefined) { fields.push('implement_agent_id = ?'); values.push(updates.implement_agent_id); }
   if (updates.memory_inject_mode !== undefined) { fields.push('memory_inject_mode = ?'); values.push(updates.memory_inject_mode); }
-  if (updates.memory_node_ids !== undefined) { fields.push('memory_node_ids = ?'); values.push(updates.memory_node_ids); }
   if (updates.memory_raw_file_paths !== undefined) { fields.push('memory_raw_file_paths = ?'); values.push(updates.memory_raw_file_paths); }
 
   if (fields.length === 0) return getDiscussionById(id);
@@ -982,7 +976,6 @@ export interface Session {
   total_cost_usd: number | null;
   total_tokens: number | null;
   memory_inject_mode: string | null;
-  memory_node_ids: string | null;
   memory_raw_file_paths: string | null;
   tag_id: string | null;
   cli_session_id: string | null;
@@ -1001,7 +994,6 @@ export function createSession(
   cliModel?: string,
   useWorktree?: boolean,
   memoryInjectMode?: string | null,
-  memoryNodeIds?: string | null,
   memoryRawFilePaths?: string | null,
   tagId?: string | null,
   shell?: string | null,
@@ -1011,8 +1003,8 @@ export function createSession(
   const id = uuidv4();
   const now = new Date().toISOString();
   db.prepare(
-    `INSERT INTO sessions (id, project_id, title, description, cli_tool, cli_model, use_worktree, memory_inject_mode, memory_node_ids, memory_raw_file_paths, tag_id, shell, parent_session_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO sessions (id, project_id, title, description, cli_tool, cli_model, use_worktree, memory_inject_mode, memory_raw_file_paths, tag_id, shell, parent_session_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     projectId,
@@ -1022,7 +1014,6 @@ export function createSession(
     cliModel ?? null,
     useWorktree ? 1 : 0,
     memoryInjectMode ?? 'none',
-    memoryNodeIds ?? null,
     memoryRawFilePaths ?? null,
     tagId ?? null,
     shell ?? null,
@@ -1051,7 +1042,7 @@ export function getSessionById(id: string): Session | undefined {
   return db.prepare('SELECT s.*, p.is_git_repo FROM sessions s JOIN projects p ON p.id = s.project_id WHERE s.id = ?').get(id) as Session | undefined;
 }
 
-export function updateSession(id: string, updates: Partial<Pick<Session, 'title' | 'description' | 'cli_tool' | 'cli_model' | 'process_pid' | 'branch_name' | 'worktree_path' | 'base_commit' | 'snapshots' | 'use_worktree' | 'token_usage' | 'total_cost_usd' | 'total_tokens' | 'memory_inject_mode' | 'memory_node_ids' | 'memory_raw_file_paths' | 'tag_id' | 'cli_session_id'>>): Session | undefined {
+export function updateSession(id: string, updates: Partial<Pick<Session, 'title' | 'description' | 'cli_tool' | 'cli_model' | 'process_pid' | 'branch_name' | 'worktree_path' | 'base_commit' | 'snapshots' | 'use_worktree' | 'token_usage' | 'total_cost_usd' | 'total_tokens' | 'memory_inject_mode' | 'memory_raw_file_paths' | 'tag_id' | 'cli_session_id'>>): Session | undefined {
   const db = getDatabase();
   const fields: string[] = [];
   const values: unknown[] = [];
@@ -1070,7 +1061,6 @@ export function updateSession(id: string, updates: Partial<Pick<Session, 'title'
   if (updates.total_cost_usd !== undefined) { fields.push('total_cost_usd = ?'); values.push(updates.total_cost_usd); }
   if (updates.total_tokens !== undefined) { fields.push('total_tokens = ?'); values.push(updates.total_tokens); }
   if (updates.memory_inject_mode !== undefined) { fields.push('memory_inject_mode = ?'); values.push(updates.memory_inject_mode); }
-  if (updates.memory_node_ids !== undefined) { fields.push('memory_node_ids = ?'); values.push(updates.memory_node_ids); }
   if (updates.memory_raw_file_paths !== undefined) { fields.push('memory_raw_file_paths = ?'); values.push(updates.memory_raw_file_paths); }
   if (updates.tag_id !== undefined) { fields.push('tag_id = ?'); values.push(updates.tag_id); }
   if (updates.cli_session_id !== undefined) { fields.push('cli_session_id = ?'); values.push(updates.cli_session_id); }
@@ -1850,46 +1840,6 @@ export function cleanOldLogs(daysToKeep: number): number {
   const discussionResult = db.prepare('DELETE FROM discussion_logs WHERE created_at < ?').run(cutoff);
   const sessionResult = db.prepare('DELETE FROM session_logs WHERE created_at < ?').run(cutoff);
   return taskResult.changes + discussionResult.changes + sessionResult.changes;
-}
-
-// ── Memory (retired LLM-Wiki — read once by services/wiki-migration.ts) ──
-
-export type MemoryRelationType = 'related' | 'precedes' | 'example_of' | 'counter_example' | 'refines';
-
-export interface MemoryNode {
-  id: string;
-  project_id: string;
-  title: string;
-  body: string;
-  tags: string | null;
-  position_x: number | null;
-  position_y: number | null;
-  pinned: number;
-  source_type: string | null;
-  source_id: string | null;
-  source_path: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface MemoryEdge {
-  id: string;
-  project_id: string;
-  from_node_id: string;
-  to_node_id: string;
-  relation_type: MemoryRelationType;
-  label: string | null;
-  created_at: string;
-}
-
-export function getMemoryNodesByProjectId(projectId: string): MemoryNode[] {
-  const db = getDatabase();
-  return db.prepare('SELECT * FROM memory_nodes WHERE project_id = ? ORDER BY pinned DESC, updated_at DESC').all(projectId) as MemoryNode[];
-}
-
-export function getMemoryEdgesByProjectId(projectId: string): MemoryEdge[] {
-  const db = getDatabase();
-  return db.prepare('SELECT * FROM memory_edges WHERE project_id = ? ORDER BY created_at ASC').all(projectId) as MemoryEdge[];
 }
 
 // ── Personal items (global, project-agnostic personal organizer) ───────────

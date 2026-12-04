@@ -9,7 +9,6 @@ import { createServer } from 'http';
 import crypto from 'crypto';
 import { getDatabase } from './db/connection.js';
 import { getTodosByStatus, updateTodoStatus, updateTodo, cleanOldLogs, getAllProjects, getDiscussionsByStatus, updateDiscussionStatus, updateDiscussion, getSessionsByStatus, updateSessionStatus, updateSession } from './db/queries.js';
-import { migrateAllProjectWikis } from './services/wiki-migration.js';
 import { ensureAppDocsDir } from './services/vault-roots.js';
 import { initAuth } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
@@ -163,32 +162,6 @@ if (staleSessions.length > 0) {
     console.log(`  Reset session "${session.title}" (${session.id}) from running to failed`);
   }
 }
-
-// One-shot legacy paste-images cleanup. Older builds saved clipboard
-// screenshots into `<project>/.clitrigger/paste-images/` (and worktrees);
-// the new flow writes the image directly to the host OS clipboard, so
-// anything still sitting in project trees is leftover noise. Best-effort —
-// every fs op is swallowed so a hostile path can't block boot.
-for (const p of getAllProjects()) {
-  try {
-    const projDir = path.join(p.path, '.clitrigger', 'paste-images');
-    if (fs.existsSync(projDir)) fs.rmSync(projDir, { recursive: true, force: true });
-  } catch { /* ignore */ }
-  try {
-    const worktreesRoot = path.join(p.path, '.worktrees');
-    if (fs.existsSync(worktreesRoot)) {
-      for (const wt of fs.readdirSync(worktreesRoot)) {
-        try {
-          const wtDir = path.join(worktreesRoot, wt, '.clitrigger', 'paste-images');
-          if (fs.existsSync(wtDir)) fs.rmSync(wtDir, { recursive: true, force: true });
-        } catch { /* ignore */ }
-      }
-    }
-  } catch { /* ignore */ }
-}
-
-// One-time: write the retired DB wiki out as .clitrigger/wiki/ md files
-migrateAllProjectWikis();
 
 // Every project has a .clitrigger docs folder (projects registered before it was created on setup).
 for (const p of getAllProjects()) ensureAppDocsDir(p.path);

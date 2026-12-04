@@ -73,7 +73,6 @@ export function maybeCreateReviewTodo(projectId: string, parentTodoId: string): 
     parent.use_worktree,
     undefined,
     undefined,
-    undefined,
     parentTodoId, // delegated_from
   );
 }

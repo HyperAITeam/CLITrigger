@@ -9,7 +9,7 @@ import { cleanVaultPaths } from '../services/vault-roots.js';
 
 const router = Router();
 
-const FULL_EDITABLE_DISCUSSION_FIELDS = ['title', 'description', 'max_rounds', 'agent_ids', 'auto_implement', 'implement_agent_id', 'memory_inject_mode', 'memory_node_ids', 'memory_raw_file_paths', 'use_worktree'] as const;
+const FULL_EDITABLE_DISCUSSION_FIELDS = ['title', 'description', 'max_rounds', 'agent_ids', 'auto_implement', 'implement_agent_id', 'memory_inject_mode', 'memory_raw_file_paths', 'use_worktree'] as const;
 
 function normalizeRawFilePathsList(input: unknown): string[] {
   if (!Array.isArray(input)) {
@@ -37,7 +37,6 @@ interface DiscussionPayload {
   auto_implement: boolean;
   implement_agent_id: string | null;
   memory_inject_mode: 'none' | 'all' | 'selected' | 'auto';
-  memory_node_ids: string[];
   memory_raw_file_paths: string[];
   use_worktree: number | null;
 }
@@ -68,16 +67,6 @@ function normalizeDiscussionPayload(input: Record<string, unknown>): DiscussionP
   const rawMemMode = input.memory_inject_mode;
   const memMode: 'none' | 'all' | 'selected' | 'auto' =
     rawMemMode === 'all' || rawMemMode === 'selected' || rawMemMode === 'auto' ? rawMemMode : 'none';
-  const rawMemIds = input.memory_node_ids;
-  let memIds: string[] = [];
-  if (Array.isArray(rawMemIds)) {
-    memIds = rawMemIds.filter((v): v is string => typeof v === 'string' && v.length > 0);
-  } else if (typeof rawMemIds === 'string' && rawMemIds) {
-    try {
-      const parsed = JSON.parse(rawMemIds);
-      if (Array.isArray(parsed)) memIds = parsed.filter((v): v is string => typeof v === 'string' && v.length > 0);
-    } catch { /* ignore */ }
-  }
 
   return {
     title: typeof input.title === 'string' ? input.title.trim() : '',
@@ -89,7 +78,6 @@ function normalizeDiscussionPayload(input: Record<string, unknown>): DiscussionP
       ? input.implement_agent_id.trim()
       : null,
     memory_inject_mode: memMode,
-    memory_node_ids: memIds,
     memory_raw_file_paths: normalizeRawFilePathsList(input.memory_raw_file_paths),
     // true/1 → worktree, false/0 → project root, anything else → inherit project default
     use_worktree: input.use_worktree === true || input.use_worktree === 1 ? 1
@@ -251,7 +239,6 @@ router.post('/projects/:id/discussions', (req: Request<{ id: string }>, res: Res
       return;
     }
 
-    const memNodeIdsJson = payload.memory_node_ids.length > 0 ? JSON.stringify(payload.memory_node_ids) : null;
     const memRawJson = payload.memory_raw_file_paths.length > 0 ? JSON.stringify(payload.memory_raw_file_paths) : null;
     const discussion = queries.createDiscussion(
       req.params.id,
@@ -262,7 +249,6 @@ router.post('/projects/:id/discussions', (req: Request<{ id: string }>, res: Res
       payload.auto_implement,
       payload.implement_agent_id ?? undefined,
       payload.memory_inject_mode,
-      memNodeIdsJson,
       memRawJson,
       payload.use_worktree,
     );
@@ -332,13 +318,6 @@ router.put('/discussions/:id', (req: Request<{ id: string }>, res: Response) => 
       return;
     }
 
-    const existingMemIds = (() => {
-      if (!discussion.memory_node_ids) return [];
-      try {
-        const parsed = JSON.parse(discussion.memory_node_ids);
-        return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-      } catch { return []; }
-    })();
     const existingRawPaths = (() => {
       if (!discussion.memory_raw_file_paths) return [];
       try {
@@ -354,7 +333,6 @@ router.put('/discussions/:id', (req: Request<{ id: string }>, res: Response) => 
       auto_implement: discussion.auto_implement === 1,
       implement_agent_id: discussion.implement_agent_id,
       memory_inject_mode: discussion.memory_inject_mode || 'none',
-      memory_node_ids: existingMemIds,
       memory_raw_file_paths: existingRawPaths,
       use_worktree: discussion.use_worktree,
       ...rawUpdates,
@@ -366,7 +344,7 @@ router.put('/discussions/:id', (req: Request<{ id: string }>, res: Response) => 
       return;
     }
 
-    const updates: Partial<Pick<queries.Discussion, 'title' | 'description' | 'max_rounds' | 'agent_ids' | 'auto_implement' | 'implement_agent_id' | 'memory_inject_mode' | 'memory_node_ids' | 'memory_raw_file_paths' | 'use_worktree'>> = {};
+    const updates: Partial<Pick<queries.Discussion, 'title' | 'description' | 'max_rounds' | 'agent_ids' | 'auto_implement' | 'implement_agent_id' | 'memory_inject_mode' | 'memory_raw_file_paths' | 'use_worktree'>> = {};
 
     if (rawUpdates.title !== undefined) {
       updates.title = mergedPayload.title;
@@ -388,9 +366,6 @@ router.put('/discussions/:id', (req: Request<{ id: string }>, res: Response) => 
     }
     if (rawUpdates.memory_inject_mode !== undefined) {
       updates.memory_inject_mode = mergedPayload.memory_inject_mode;
-    }
-    if (rawUpdates.memory_node_ids !== undefined) {
-      updates.memory_node_ids = mergedPayload.memory_node_ids.length > 0 ? JSON.stringify(mergedPayload.memory_node_ids) : null;
     }
     if (rawUpdates.memory_raw_file_paths !== undefined) {
       updates.memory_raw_file_paths = mergedPayload.memory_raw_file_paths.length > 0 ? JSON.stringify(mergedPayload.memory_raw_file_paths) : null;

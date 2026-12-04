@@ -46,7 +46,7 @@ router.post('/projects/:id/sessions', (req: Request<{ id: string }>, res: Respon
 
     // cli_model is no longer accepted — model selection was removed and
     // execution always uses the CLI's default model.
-    const { title, description, cli_tool, use_worktree, memory_inject_mode, memory_node_ids, memory_raw_file_paths, tag_id, shell, parent_session_id } = req.body;
+    const { title, description, cli_tool, use_worktree, memory_inject_mode, memory_raw_file_paths, tag_id, shell, parent_session_id } = req.body;
     if (parent_session_id !== undefined && !(typeof parent_session_id === 'string' && queries.getSessionById(parent_session_id))) {
       res.status(400).json({ error: 'Invalid parent_session_id' });
       return;
@@ -68,9 +68,6 @@ router.post('/projects/:id/sessions', (req: Request<{ id: string }>, res: Respon
       memory_inject_mode === 'all' || memory_inject_mode === 'selected' || memory_inject_mode === 'auto'
         ? memory_inject_mode
         : 'none';
-    const normalizedMemIds = Array.isArray(memory_node_ids)
-      ? (memory_node_ids.length > 0 ? JSON.stringify(memory_node_ids.map(String)) : null)
-      : (typeof memory_node_ids === 'string' && memory_node_ids ? memory_node_ids : null);
     const normalizedRaw = normalizeRawFilePaths(memory_raw_file_paths);
 
     const session = queries.createSession(
@@ -81,7 +78,6 @@ router.post('/projects/:id/sessions', (req: Request<{ id: string }>, res: Respon
       undefined,
       !!use_worktree,
       normalizedMemMode,
-      normalizedMemIds,
       normalizedRaw === undefined ? null : normalizedRaw,
       normalizedTagId,
       normalizedShell,
@@ -199,12 +195,6 @@ router.put('/sessions/:id', (req: Request<{ id: string }>, res: Response) => {
         req.body.memory_inject_mode === 'all' || req.body.memory_inject_mode === 'selected' || req.body.memory_inject_mode === 'auto'
           ? req.body.memory_inject_mode
           : 'none';
-    }
-    if (req.body.memory_node_ids !== undefined) {
-      const v = req.body.memory_node_ids;
-      updates.memory_node_ids = Array.isArray(v)
-        ? (v.length > 0 ? JSON.stringify(v.map(String)) : null)
-        : (typeof v === 'string' && v ? v : null);
     }
     if (req.body.memory_raw_file_paths !== undefined) {
       const normalized = normalizeRawFilePaths(req.body.memory_raw_file_paths);

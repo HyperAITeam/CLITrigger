@@ -249,35 +249,6 @@ export function initDatabase(db: Database.Database): void {
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
-    CREATE TABLE IF NOT EXISTS memory_nodes (
-      id TEXT PRIMARY KEY,
-      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      title TEXT NOT NULL,
-      body TEXT NOT NULL DEFAULT '',
-      tags TEXT,
-      position_x REAL,
-      position_y REAL,
-      pinned INTEGER NOT NULL DEFAULT 0,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-
-    CREATE TABLE IF NOT EXISTS memory_edges (
-      id TEXT PRIMARY KEY,
-      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      from_node_id TEXT NOT NULL REFERENCES memory_nodes(id) ON DELETE CASCADE,
-      to_node_id TEXT NOT NULL REFERENCES memory_nodes(id) ON DELETE CASCADE,
-      relation_type TEXT NOT NULL DEFAULT 'related',
-      label TEXT,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE(from_node_id, to_node_id, relation_type)
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_memory_nodes_project ON memory_nodes(project_id);
-    CREATE INDEX IF NOT EXISTS idx_memory_edges_project ON memory_edges(project_id);
-    CREATE INDEX IF NOT EXISTS idx_memory_edges_from ON memory_edges(from_node_id);
-    CREATE INDEX IF NOT EXISTS idx_memory_edges_to ON memory_edges(to_node_id);
-
     -- FK / filter columns used by the hot list queries and by ON DELETE CASCADE
     -- (foreign_keys = ON): without these, every parent delete full-scans each
     -- child table. session_raw_chunks is covered by its (session_id, seq) PK.
@@ -291,21 +262,6 @@ export function initDatabase(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions(project_id);
     CREATE INDEX IF NOT EXISTS idx_sessions_status ON sessions(status);
     CREATE INDEX IF NOT EXISTS idx_session_logs_session ON session_logs(session_id, created_at);
-
-    CREATE TABLE IF NOT EXISTS memory_logs (
-      id TEXT PRIMARY KEY,
-      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      event_type TEXT NOT NULL,
-      severity TEXT NOT NULL DEFAULT 'info',
-      source_type TEXT,
-      source_id TEXT,
-      source_title TEXT,
-      message TEXT NOT NULL,
-      metadata TEXT,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_memory_logs_project ON memory_logs(project_id, created_at DESC);
 
     CREATE TABLE IF NOT EXISTS favorites (
       id TEXT PRIMARY KEY,
@@ -447,18 +403,10 @@ export function initDatabase(db: Database.Database): void {
     { table: 'todos', column: 'diff_files', definition: 'INTEGER' },
     { table: 'planner_items', column: 'source_discussion_id', definition: 'TEXT' },
     { table: 'todos', column: 'memory_inject_mode', definition: "TEXT DEFAULT 'none'" },
-    { table: 'todos', column: 'memory_node_ids', definition: 'TEXT' },
     { table: 'todos', column: 'loop_config', definition: 'TEXT' },
     { table: 'projects', column: 'loop_defaults', definition: 'TEXT' },
     { table: 'discussions', column: 'memory_inject_mode', definition: "TEXT DEFAULT 'none'" },
-    { table: 'discussions', column: 'memory_node_ids', definition: 'TEXT' },
     { table: 'sessions', column: 'memory_inject_mode', definition: "TEXT DEFAULT 'none'" },
-    { table: 'sessions', column: 'memory_node_ids', definition: 'TEXT' },
-    { table: 'projects', column: 'memory_default_mode', definition: "TEXT DEFAULT 'none'" },
-    { table: 'projects', column: 'memory_auto_ingest', definition: 'INTEGER DEFAULT 0' },
-    { table: 'memory_nodes', column: 'source_type', definition: 'TEXT' },
-    { table: 'memory_nodes', column: 'source_id', definition: 'TEXT' },
-    { table: 'memory_nodes', column: 'source_path', definition: 'TEXT' },
     { table: 'todos', column: 'memory_raw_file_paths', definition: 'TEXT' },
     { table: 'discussions', column: 'memory_raw_file_paths', definition: 'TEXT' },
     { table: 'sessions', column: 'memory_raw_file_paths', definition: 'TEXT' },
@@ -522,6 +470,22 @@ export function initDatabase(db: Database.Database): void {
     }
   }
 
+  // Retired DB wiki (replaced by Documents in v0.2.76): its tables, the columns
+  // that pointed into it, and the one-time md export flags.
+  db.exec('DROP TABLE IF EXISTS memory_edges; DROP TABLE IF EXISTS memory_nodes; DROP TABLE IF EXISTS memory_logs;');
+  db.prepare("DELETE FROM app_settings WHERE key LIKE 'wiki.migrated.%'").run();
+  const retiredColumns = [
+    ['todos', 'memory_node_ids'], ['discussions', 'memory_node_ids'], ['sessions', 'memory_node_ids'],
+    ['projects', 'memory_auto_ingest'], ['projects', 'memory_default_mode'],
+  ];
+  for (const [table, column] of retiredColumns) {
+    try {
+      db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+    } catch {
+      // Already dropped - ignore
+    }
+  }
+
   // Backfill vcs_type from legacy is_git_repo flag. Idempotent — only touches NULL rows.
   try {
     db.prepare(`UPDATE projects SET vcs_type = 'git' WHERE vcs_type IS NULL AND is_git_repo = 1`).run();
@@ -560,14 +524,6 @@ export function initDatabase(db: Database.Database): void {
     }
   } catch {
     // ignore — sort_order column may not exist on very old DBs that failed the ALTER above
-  }
-
-  // Deduplicate memory_nodes titles within a project, then enforce UNIQUE
-  dedupeMemoryNodeTitles(db);
-  try {
-    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_nodes_project_title ON memory_nodes(project_id, title)');
-  } catch {
-    // unique index creation may fail if dedupe missed a corner case; leave index off rather than crash startup
   }
 
   // Enable foreign keys
@@ -654,47 +610,6 @@ function migrateGeminiToAntigravity(db: Database.Database): void {
     }
   });
   rename();
-}
-
-/**
- * Suffix duplicate memory node titles within the same project (`-2`, `-3`, ...)
- * so a (project_id, title) UNIQUE index can be enforced. Idempotent.
- */
-function dedupeMemoryNodeTitles(db: Database.Database): void {
-  const dups = db.prepare(
-    `SELECT project_id, title, COUNT(*) as cnt
-       FROM memory_nodes
-      GROUP BY project_id, title
-     HAVING cnt > 1`
-  ).all() as Array<{ project_id: string; title: string; cnt: number }>;
-  if (dups.length === 0) return;
-
-  const selectGroup = db.prepare(
-    'SELECT id FROM memory_nodes WHERE project_id = ? AND title = ? ORDER BY created_at ASC, id ASC'
-  );
-  const titleExists = db.prepare(
-    'SELECT 1 FROM memory_nodes WHERE project_id = ? AND title = ? LIMIT 1'
-  );
-  const updateTitle = db.prepare(
-    'UPDATE memory_nodes SET title = ?, updated_at = ? WHERE id = ?'
-  );
-
-  const tx = db.transaction(() => {
-    for (const dup of dups) {
-      const rows = selectGroup.all(dup.project_id, dup.title) as Array<{ id: string }>;
-      // Keep the first row's title; rename the rest with numeric suffixes
-      for (let i = 1; i < rows.length; i++) {
-        let suffix = i + 1;
-        let candidate = `${dup.title}-${suffix}`;
-        while (titleExists.get(dup.project_id, candidate)) {
-          suffix += 1;
-          candidate = `${dup.title}-${suffix}`;
-        }
-        updateTitle.run(candidate, new Date().toISOString(), rows[i].id);
-      }
-    }
-  });
-  tx();
 }
 
 function seedCliModels(db: Database.Database): void {

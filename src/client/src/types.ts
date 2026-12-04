@@ -20,7 +20,6 @@ export interface Project {
   auto_commit: number;
   show_token_usage: number;
   npm_auto_install: number;
-  memory_auto_ingest: number;
   auto_delegate: string | null;
   loop_defaults?: string | null;
   // Linked doc folders: JSON array of { alias, path } (null = none).
@@ -66,7 +65,6 @@ export interface Todo {
   diff_lines?: number | null;
   diff_files?: number | null;
   memory_inject_mode?: MemoryInjectMode | null;
-  memory_node_ids?: string | null;
   memory_raw_file_paths?: string | null;
   delegated_from?: string | null;
   loop_config?: string | null;
@@ -224,7 +222,6 @@ export interface Discussion {
   auto_implement: number;
   implement_agent_id: string | null;
   memory_inject_mode?: MemoryInjectMode | null;
-  memory_node_ids?: string | null;
   memory_raw_file_paths?: string | null;
   created_at: string;
   updated_at: string;
@@ -281,7 +278,6 @@ export interface Session {
   total_cost_usd: number | null;
   total_tokens: number | null;
   memory_inject_mode?: MemoryInjectMode | null;
-  memory_node_ids?: string | null;
   memory_raw_file_paths?: string | null;
   tag_id?: string | null;
   cli_session_id?: string | null; // Claude conversation UUID; set once the session has started

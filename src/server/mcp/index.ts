@@ -832,14 +832,14 @@ function buildServer(baseUrl: string): McpServer {
     'remember',
     {
       title: '문서로 남기기',
-      description: '지금 대화에서 얻은 결정·함정·관례를 CLITrigger 프로젝트 문서(연결한 지식 폴더, 없으면 .clitrigger/wiki)로 정리합니다.',
+      description: '지금 대화에서 얻은 결정·함정·관례를 CLITrigger 프로젝트 문서(연결한 지식 폴더, 없으면 .clitrigger)로 정리합니다.',
       argsSchema: z.object({ topic: z.string().optional().describe('남길 주제 (생략 시 대화에서 고름)') }),
     },
     ({ topic }) => userPrompt(`지금 대화에서 앞으로의 작업에도 쓸모 있는 지식을 CLITrigger 프로젝트 문서로 남겨줘. 프로젝트 문서는 이후 자동 작업에 장기 기억으로 주입될 수 있다.
 
 1. ${findProject}
 2. 남길 것을 고른다: 내린 결정과 그 이유, 겪은 함정과 해결법, 이 프로젝트만의 관례. 코드나 git 기록만 봐도 알 수 있는 것, 이번 작업의 진행 상황, 이번에만 해당하는 내용은 뺀다. 남길 게 없으면 그렇다고 말하고 끝낸다.
-3. 문서를 둘 폴더를 정한다. 그 프로젝트에 vault_links(문서 탭에 연결한 외부 지식 폴더 [{ alias, path }])가 있으면 그중 주제에 맞는 폴더의 path에 둔다: 이 프로젝트에만 해당하면 프로젝트 전용 폴더, 여러 프로젝트에 통하는 지식이면 공용 폴더, 애매하면 프로젝트 전용 폴더. vault_links가 없으면 그 프로젝트 path 아래 .clitrigger/wiki/ 폴더에 둔다. 현재 디렉터리가 워크트리여도 절대 경로를 쓴다. 문서는 md 파일이다. 그 폴더의 기존 문서를 확인해 같은 주제의 문서가 있으면 그 파일에 합친다. 기존 내용은 지우지 말고 틀린 부분만 고친다. 없으면 새 파일을 만든다. 파일 이름은 주제를 나타내는 짧은 명사구로 하고 기존 파일 이름과 겹치지 않게 한다.
+3. 문서를 둘 폴더를 정한다. 그 프로젝트에 vault_links(문서 탭에 연결한 외부 지식 폴더 [{ alias, path }])가 있으면 그중 주제에 맞는 폴더의 path에 둔다: 이 프로젝트에만 해당하면 프로젝트 전용 폴더, 여러 프로젝트에 통하는 지식이면 공용 폴더, 애매하면 프로젝트 전용 폴더. vault_links가 없으면 그 프로젝트 path 아래 .clitrigger/ 폴더에 둔다. 현재 디렉터리가 워크트리여도 절대 경로를 쓴다. 문서는 md 파일이다. 그 폴더의 기존 문서를 확인해 같은 주제의 문서가 있으면 그 파일에 합친다. 기존 내용은 지우지 말고 틀린 부분만 고친다. 없으면 새 파일을 만든다. 파일 이름은 주제를 나타내는 짧은 명사구로 하고 기존 파일 이름과 겹치지 않게 한다.
 4. 파일 맨 앞 frontmatter에 tags: [태그, ...]를 적는다. 첫 태그가 문서 그래프의 대표 태그(노드 색·묶음 기준)다. 기존 문서가 쓰는 태그를 먼저 재사용한다. 본문은 짧은 마크다운으로 쓰고 항목마다 이유를 붙인다. 관련된 기존 문서가 있으면 [[파일 이름]]으로 링크한다.
 5. 만들거나 고친 파일 경로를 알려주고 끝낸다.${topic ? `\n\n남길 주제: ${topic}` : ''}`),
   );
@@ -883,8 +883,8 @@ function buildServer(baseUrl: string): McpServer {
     ({ folder }) => userPrompt(`CLITrigger 프로젝트 문서를 정리해줘. 먼저 정리안만 보여주고, 사용자가 승인한 것만 실행한다.
 
 1. ${findProject} 그 프로젝트의 vault_links(연결한 지식 폴더)를 확인한다.
-2. list_vault_files로 문서 목록과 태그를 본다${folder ? ` (prefix=${folder})` : '. 연결 폴더(@별칭/)와 .clitrigger/wiki/ 아래 문서를 대상으로 하고, 소스 코드 폴더의 README 같은 문서는 건드리지 않는다'}. 내용 확인이 필요한 문서만 read_vault_file로 읽고, 비슷한 주제는 search_vault로 찾는다.
-3. 찾을 것: 같은 주제를 다루는 중복 문서(합칠 대상), 태그가 없거나 기존 태그와 표기만 다른 태그(예: GPU/gpu), 위치가 맞지 않는 문서(여러 프로젝트에 통하는 지식이 프로젝트 전용 폴더에 있거나 그 반대), 연결 폴더가 있는데 .clitrigger/wiki/에 남은 지식 문서.
+2. list_vault_files로 문서 목록과 태그를 본다${folder ? ` (prefix=${folder})` : '. 연결 폴더(@별칭/)와 .clitrigger/ 아래 문서를 대상으로 하고, 소스 코드 폴더의 README 같은 문서는 건드리지 않는다'}. 에이전트 기억 폴더(@claude-memory/, @codex-memory/, @antigravity-knowledge/)는 각 CLI가 관리하므로 대상에서 뺀다. 내용 확인이 필요한 문서만 read_vault_file로 읽고, 비슷한 주제는 search_vault로 찾는다.
+3. 찾을 것: 같은 주제를 다루는 중복 문서(합칠 대상), 태그가 없거나 기존 태그와 표기만 다른 태그(예: GPU/gpu), 위치가 맞지 않는 문서(여러 프로젝트에 통하는 지식이 프로젝트 전용 폴더에 있거나 그 반대), 연결 폴더가 있는데 .clitrigger/에 남은 지식 문서.
 4. 정리안을 표로 보여준다: 문서, 문제, 제안(이동할 경로·붙일 태그·합칠 대상). 실행하지 않고 승인을 기다린다.
 5. 승인된 것만 실행한다. 같은 폴더 안 이동·이름 변경은 move_vault_file(앱 태그가 따라간다), 프로젝트 폴더와 연결 폴더 사이 이동은 파일 도구로 옮긴 뒤 앱 태그를 set_vault_file_tags로 다시 붙인다. 태그는 파일 frontmatter의 tags를 고친다(html·pdf는 set_vault_file_tags). 합칠 때는 내용을 잃지 않게 한 문서로 모은 뒤 나머지를 지운다.
 6. 바꾼 내용을 목록으로 알려주고 끝낸다.`),
@@ -949,7 +949,7 @@ function buildServer(baseUrl: string): McpServer {
   server.registerTool(
     'list_vault_files',
     {
-      description: `프로젝트 문서(Vault) 목록을 path·제목·태그·수정 시각으로 반환합니다. prefix로 폴더를 좁히세요(예: "@common/", ".clitrigger/wiki/"). 결과가 ${MAX_VAULT_LIST}개를 넘으면 잘리고 truncated=true가 붙습니다.`,
+      description: `프로젝트 문서(Vault) 목록을 path·제목·태그·수정 시각으로 반환합니다. prefix로 폴더를 좁히세요(예: "@common/", ".clitrigger/"). 결과가 ${MAX_VAULT_LIST}개를 넘으면 잘리고 truncated=true가 붙습니다.`,
       inputSchema: z.object({ project_id: z.string(), prefix: z.string().optional() }),
     },
     ({ project_id, prefix }) => run(async () => {

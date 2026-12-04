@@ -353,7 +353,7 @@ export default function DiscussionDetail({ onEvent, connected }: DiscussionDetai
   const canCleanup = !canStop && !!discussion.branch_name;
   const { canEdit, allowAdvancedFields } = getEditableDiscussionConfig(discussion.status);
 
-  const parseInitialMemoryIds = (raw: string | null | undefined): string[] => {
+  const parseStoredPaths = (raw: string | null | undefined): string[] => {
     if (!raw) return [];
     try {
       const parsed = JSON.parse(raw);
@@ -369,8 +369,7 @@ export default function DiscussionDetail({ onEvent, connected }: DiscussionDetai
     auto_implement: discussion.auto_implement === 1,
     implement_agent_id: discussion.implement_agent_id || '',
     memory_inject_mode: (discussion.memory_inject_mode as 'none' | 'all' | 'selected' | 'auto' | null) || 'none',
-    memory_node_ids: parseInitialMemoryIds(discussion.memory_node_ids),
-    memory_raw_file_paths: parseInitialMemoryIds(discussion.memory_raw_file_paths),
+    memory_raw_file_paths: parseStoredPaths(discussion.memory_raw_file_paths),
     use_worktree: discussion.use_worktree == null ? true : discussion.use_worktree === 1,
   };
 

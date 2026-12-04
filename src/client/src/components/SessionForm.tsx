@@ -16,7 +16,6 @@ export interface SessionFormInitial {
   cliTool: string;
   useWorktree: boolean;
   memoryInjectMode: MemoryInjectMode;
-  memoryNodeIds: string[];
   memoryRawFilePaths?: string[];
   tagId?: string | null;
 }
@@ -31,7 +30,6 @@ interface SessionFormProps {
     cliTool?: string,
     useWorktree?: boolean,
     memoryInjectMode?: MemoryInjectMode,
-    memoryNodeIds?: string[],
     memoryRawFilePaths?: string[],
     tagId?: string | null,
   ) => void;
@@ -144,7 +142,6 @@ export default function SessionForm({ projectId, initial, onSave, onCancel, proj
       cliTool || undefined,
       useWorktree,
       vaultMode as MemoryInjectMode,
-      [],
       vaultPaths,
       tagId,
     );
