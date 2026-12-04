@@ -698,7 +698,7 @@ export default function VaultGraph({ files, edges, selectedPath, onSelectFile, p
             type="button"
             onClick={() => changeGroupMode(mode)}
             title={t(labelKey)}
-            className={`p-1.5 rounded-lg border transition-colors ${groupMode === mode ? 'bg-accent border-accent text-white' : 'bg-black/50 border-warm-700 text-warm-300 hover:text-warm-100'}`}
+            className={`p-1.5 rounded-lg border transition-colors ${groupMode === mode ? 'bg-accent border-accent text-white' : 'bg-black/50 border-warm-700 text-warm-300 hover:text-white'}`}
           >
             <Icon className="w-3.5 h-3.5" />
           </button>
@@ -707,7 +707,7 @@ export default function VaultGraph({ files, edges, selectedPath, onSelectFile, p
           type="button"
           onClick={() => setShowLabels(v => !v)}
           title={t('vault.graph.showLabels')}
-          className={`p-1.5 rounded-lg border transition-colors ${showLabels ? 'bg-accent border-accent text-white' : 'bg-black/50 border-warm-700 text-warm-300 hover:text-warm-100'}`}
+          className={`p-1.5 rounded-lg border transition-colors ${showLabels ? 'bg-accent border-accent text-white' : 'bg-black/50 border-warm-700 text-warm-300 hover:text-white'}`}
         >
           <Type className="w-3.5 h-3.5" />
         </button>
@@ -723,7 +723,7 @@ export default function VaultGraph({ files, edges, selectedPath, onSelectFile, p
                   type="button"
                   disabled={isCurrent}
                   onClick={() => setOpenedGroup(crumb.key)}
-                  className={isCurrent ? 'text-warm-100 font-medium' : 'hover:text-warm-100 hover:underline'}
+                  className={isCurrent ? 'text-white font-medium' : 'hover:text-white hover:underline'}
                 >
                   {crumb.label}
                 </button>
@@ -776,7 +776,7 @@ export default function VaultGraph({ files, edges, selectedPath, onSelectFile, p
                 type="button"
                 onClick={() => setFocusTag(activeFocusTag === tag ? null : tag)}
                 title={t('vault.graph.focusTag')}
-                className={`truncate text-left ${activeFocusTag === tag ? 'text-accent font-semibold' : 'hover:text-warm-100'}`}
+                className={`truncate text-left ${activeFocusTag === tag ? 'text-accent font-semibold' : 'hover:text-white'}`}
               >
                 {tag}
               </button>
