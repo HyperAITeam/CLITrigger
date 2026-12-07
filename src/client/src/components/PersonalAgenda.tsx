@@ -828,7 +828,7 @@ export default function PersonalAgenda() {
           <h2 className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>
             {new Date(selectedDate + 'T00:00').toLocaleDateString(lang, { month: 'long', day: 'numeric', weekday: 'short' })}
           </h2>
-          <button onClick={() => openAdd(selectedDate)} className="btn-ghost text-xs px-2 py-1 flex items-center gap-1">
+          <button onClick={() => openAdd(selectedDate)} className="btn-ghost text-xs px-2 py-1 flex items-center gap-1" data-shortcut="new" title={`${t('agenda.add')} (N)`}>
             <Plus size={14} />{t('agenda.add')}
           </button>
         </div>

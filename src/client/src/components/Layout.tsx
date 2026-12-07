@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Sidebar from './Sidebar';
 import type { WsEvent } from '../hooks/useWebSocket';
 import { Menu } from 'lucide-react';
@@ -27,6 +27,40 @@ export default function Layout({ children, onLogout, authRequired, connected, on
       return next;
     });
   };
+
+  // Page shortcuts. Inner handlers (terminal stacks, the Files tab) run first
+  // and preventDefault the keys they claim, so a prevented event is skipped.
+  // Targets are found by data attribute, so the owning views need no wiring:
+  // Ctrl+1~9 → Nth project tab, Alt+1~9 → Nth automation sub-tab,
+  // N → the current view's "new" button, Ctrl+Enter in a form's textarea → submit.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.shiftKey) return;
+      const target = e.target as HTMLElement;
+      const mod = e.ctrlKey || e.metaKey;
+      const digit = /^Digit[1-9]$/.test(e.code) ? Number(e.code.slice(5)) - 1 : -1;
+      let button: HTMLElement | undefined;
+      if (digit >= 0 && mod && !e.altKey) {
+        button = document.querySelectorAll<HTMLElement>('[data-project-tabs] [role="tab"]')[digit];
+      } else if (digit >= 0 && e.altKey && !mod) {
+        button = document.querySelectorAll<HTMLElement>('[data-automation-tabs] [role="tab"]')[digit];
+      } else if (mod && !e.altKey && e.key === 'Enter' && target instanceof HTMLTextAreaElement && target.form) {
+        e.preventDefault();
+        target.form.requestSubmit();
+        return;
+      } else if (!mod && !e.altKey && e.code === 'KeyN'
+        && !target.matches('input, textarea, select') && !target.isContentEditable
+        && !document.querySelector('.z-modal')) {
+        button = Array.from(document.querySelectorAll<HTMLElement>('[data-shortcut="new"]'))
+          .find((element) => element.offsetParent !== null);
+      }
+      if (!button) return;
+      e.preventDefault();
+      button.click();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="flex h-screen bg-theme-bg">

@@ -222,6 +222,36 @@ export default function Sidebar({ onLogout, authRequired, connected, onEvent, on
     onClose?.();
   };
 
+  // Sidebar shortcuts: Ctrl+, → settings, Ctrl+Shift+B → collapse/expand
+  // (plain Ctrl+B is the Files tab's own rail toggle), Alt+↑/↓ → previous/next
+  // sidebar entry (home, review, agenda, then workspaces in order). No
+  // defaultPrevented check: the terminal claims Ctrl+Shift+B with
+  // preventDefault so the PTY never sees it, and these keys must still work.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.altKey && !e.shiftKey && e.key === ',') {
+        e.preventDefault();
+        setShowSettings(true);
+      } else if (mod && !e.altKey && e.shiftKey && e.code === 'KeyB') {
+        e.preventDefault();
+        onToggleCollapsed?.();
+      } else if (e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        const target = e.target as HTMLElement;
+        if (target.matches('input, textarea, select') || target.isContentEditable) return;
+        const paths = ['/', '/review', '/agenda', ...projects.map((p) => `/projects/${p.id}`)];
+        const current = activeProjectId ? `/projects/${activeProjectId}` : location.pathname;
+        const next = paths[paths.indexOf(current) + (e.key === 'ArrowDown' ? 1 : -1)];
+        if (!next) return;
+        e.preventDefault();
+        navigate(next);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [projects, activeProjectId, location.pathname, navigate, onToggleCollapsed]);
+
   const handleAddProject = async (name: string, path: string) => {
     await projectsApi.createProject({ name, path });
     setShowForm(false);
@@ -387,6 +417,7 @@ export default function Sidebar({ onLogout, authRequired, connected, onEvent, on
         <IconButton
           onClick={onToggleCollapsed}
           label={t('sidebar.expand')}
+          title={`${t('sidebar.expand')} (Ctrl+Shift+B)`}
           size="lg"
         >
           <PanelLeftOpen size={16} />
@@ -483,6 +514,7 @@ export default function Sidebar({ onLogout, authRequired, connected, onEvent, on
         <IconButton
           onClick={() => setShowSettings(true)}
           label={t('settings.tooltip')}
+          title={`${t('settings.tooltip')} (Ctrl+,)`}
           size="lg"
         >
           <Settings size={16} />
@@ -511,6 +543,7 @@ export default function Sidebar({ onLogout, authRequired, connected, onEvent, on
         <IconButton
           onClick={onToggleCollapsed}
           label={t('sidebar.collapse')}
+          title={`${t('sidebar.collapse')} (Ctrl+Shift+B)`}
           size="sm"
           className="hidden md:inline-flex flex-shrink-0"
         >
@@ -801,6 +834,7 @@ export default function Sidebar({ onLogout, authRequired, connected, onEvent, on
           <IconButton
             onClick={() => setShowSettings(true)}
             label={t('settings.tooltip')}
+            title={`${t('settings.tooltip')} (Ctrl+,)`}
           >
             <Settings size={16} />
           </IconButton>

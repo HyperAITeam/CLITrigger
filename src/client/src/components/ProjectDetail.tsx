@@ -831,6 +831,7 @@ export default function ProjectDetail({ onEvent, connected, sendMessage, subscri
       {/* Workflow-oriented primary navigation */}
       <nav
         role="tablist"
+        data-project-tabs
         aria-label={t('tabs.projectNavigation')}
         className="flex items-center gap-1 mb-5 p-1 rounded-xl overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-1"
         style={{ backgroundColor: 'var(--color-bg-tertiary)' }}
@@ -843,8 +844,8 @@ export default function ProjectDetail({ onEvent, connected, sendMessage, subscri
           { key: 'automation', label: t('tabs.automation'), help: t('tabs.automation.help'), count: todos.length + discussions.length + schedules.length },
           { key: 'git', label: t('tabs.git'), help: t('tabs.git.help') },
           { key: 'svn', label: t('tabs.svn'), help: t('tabs.svn.help') },
-        ].filter((tab) => !hiddenTabs.includes(tab.key)).map((tab) => (
-          <TabHoverHelp key={tab.key} title={tab.label} body={tab.help}>
+        ].filter((tab) => !hiddenTabs.includes(tab.key)).map((tab, index) => (
+          <TabHoverHelp key={tab.key} title={`${tab.label} (Ctrl+${index + 1})`} body={tab.help}>
             <button
               type="button"
               role="tab"
@@ -875,14 +876,14 @@ export default function ProjectDetail({ onEvent, connected, sendMessage, subscri
 
       {/* Automation hub: inner sub-tabs for Tasks / Discussions / Schedules */}
       {activeTab === 'automation' && (
-        <div role="tablist" aria-label={t('tabs.automation')} className="flex gap-0.5 mb-4 p-1 rounded-xl w-fit overflow-x-auto" style={{ backgroundColor: 'var(--color-bg-tertiary)' }}>
+        <div role="tablist" data-automation-tabs aria-label={t('tabs.automation')} className="flex gap-0.5 mb-4 p-1 rounded-xl w-fit overflow-x-auto" style={{ backgroundColor: 'var(--color-bg-tertiary)' }}>
           {[
             { key: 'tasks', label: t('tabs.tasks'), help: t('tabs.tasks.help'), count: todos.length },
             { key: 'discussions', label: t('tabs.discussions'), help: t('tabs.discussions.help'), count: discussions.length },
             { key: 'schedules', label: t('tabs.schedules'), help: t('tabs.schedules.help'), count: schedules.length },
             { key: 'analytics', label: t('tabs.analytics'), help: t('tabs.analytics.help') },
-          ].map((s) => (
-            <TabHoverHelp key={s.key} title={s.label} body={s.help}>
+          ].map((s, index) => (
+            <TabHoverHelp key={s.key} title={`${s.label} (Alt+${index + 1})`} body={s.help}>
               <button
                 type="button"
                 role="tab"

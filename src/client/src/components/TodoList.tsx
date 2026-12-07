@@ -487,6 +487,8 @@ export default function TodoList({
             <button
               onClick={() => setShowForm(true)}
               className="btn-primary text-xs py-2"
+              data-shortcut="new"
+              title={`${t('todos.add')} (N)`}
             >
               <Plus size={14} />
               {t('todos.add')}

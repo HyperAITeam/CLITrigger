@@ -154,6 +154,8 @@ export default function ProjectList({ onEvent }: ProjectListProps) {
         <button
           onClick={() => setShowForm(true)}
           className="btn-primary"
+          data-shortcut="new"
+          title={`${t('projects.new')} (N)`}
         >
           <Plus size={20} />
           <span className="hidden sm:inline font-bold">{t('projects.new')}</span>

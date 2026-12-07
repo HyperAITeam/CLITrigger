@@ -94,6 +94,8 @@ export default function DiscussionList({
           <button
             onClick={() => setShowForm(!showForm)}
             className="btn-primary text-xs py-2"
+            data-shortcut="new"
+            title={`${t('discussions.add')} (N)`}
           >
             + {t('discussions.add')}
           </button>

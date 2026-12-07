@@ -777,6 +777,9 @@ export default function TodoItem({ todo, allTodos = [], projectCliTool, projectI
             <textarea
               value={continuePrompt}
               onChange={(e) => setContinuePrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && continuePrompt.trim() && !continuing) { e.preventDefault(); handleContinue('headless'); }
+              }}
               placeholder={t('todo.continuePromptPlaceholder')}
               rows={3}
               className="w-full bg-theme-card border border-theme-border-strong rounded-lg px-3 py-2 text-sm text-warm-800 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 resize-y"
@@ -818,6 +821,9 @@ export default function TodoItem({ todo, allTodos = [], projectCliTool, projectI
             <textarea
               value={resetPrompt}
               onChange={(e) => setResetPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && resetPrompt.trim() && !schedulingReset) { e.preventDefault(); handleScheduleOnReset(); }
+              }}
               placeholder={t('todo.resetPromptPlaceholder')}
               rows={3}
               className="w-full bg-theme-card border border-theme-border-strong rounded-lg px-3 py-2 text-sm text-warm-800 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 resize-y"

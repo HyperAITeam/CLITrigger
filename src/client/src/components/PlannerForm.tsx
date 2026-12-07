@@ -155,7 +155,13 @@ export default function PlannerForm({ existingTags, editItem, initialDueDate, on
   };
 
   return (
-    <div className="card p-5" style={{ borderColor: 'var(--color-accent)', borderWidth: '1px' }}>
+    <div
+      className="card p-5"
+      style={{ borderColor: 'var(--color-accent)', borderWidth: '1px' }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && title.trim() && !saving) { e.preventDefault(); handleSubmit(); }
+      }}
+    >
       <input
         ref={titleRef}
         className="input-field text-sm w-full mb-3"

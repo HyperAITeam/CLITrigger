@@ -544,8 +544,9 @@ export default function SessionTerminal({
       // minimize, close, pane zoom, pane navigation. Handled by StackView /
       // SessionWindow as the keydown bubbles up; swallowed here so the PTY
       // never receives them (Ctrl+Shift+Z would otherwise send ^Z = SIGTSTP).
-      // Plain Ctrl+letter (^A ^P ^O ^M ^X ^Z) stays untouched for shells/TUIs.
-      if (modWithShift && (['a', 'p', 'o', 'm', 'x', 'z'].includes(key) || key.startsWith('arrow'))) {
+      // Ctrl+Shift+B is the sidebar toggle, handled at window level by Sidebar.
+      // Plain Ctrl+letter (^A ^B ^P ^O ^M ^X ^Z) stays untouched for shells/TUIs.
+      if (modWithShift && (['a', 'b', 'p', 'o', 'm', 'x', 'z'].includes(key) || key.startsWith('arrow'))) {
         ev.preventDefault();
         return false;
       }

@@ -135,7 +135,12 @@ export default function DiscussionForm({
     && (!allowAdvancedFields || !values.auto_implement || !!values.implement_agent_id);
 
   return (
-    <div className="card p-5 space-y-5">
+    <div
+      className="card p-5 space-y-5"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canSubmit && !submitting) { e.preventDefault(); handleSubmit(); }
+      }}
+    >
       <div>
         <label className="block text-xs font-medium text-warm-500 mb-2">{lang === 'ko' ? '제목' : 'Title'}</label>
         <input

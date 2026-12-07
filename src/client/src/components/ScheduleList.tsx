@@ -61,6 +61,8 @@ export default function ScheduleList({
           <button
             onClick={() => setShowForm(true)}
             className="btn-primary btn-sm"
+            data-shortcut="new"
+            title={`${t('schedules.add')} (N)`}
           >
             <Plus size={14} />
             {t('schedules.add')}

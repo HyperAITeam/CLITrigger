@@ -267,7 +267,7 @@ export default function PlannerList({
           )}
 
           {!showForm && !editItem && (
-            <button onClick={() => setShowForm(true)} className="btn-primary text-xs py-2 whitespace-nowrap shrink-0">
+            <button onClick={() => setShowForm(true)} className="btn-primary text-xs py-2 whitespace-nowrap shrink-0" data-shortcut="new" title={`${t('planner.add')} (N)`}>
               <Plus size={14} className="inline-block shrink-0" />
               {t('planner.add')}
             </button>

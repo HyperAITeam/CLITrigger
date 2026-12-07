@@ -343,6 +343,8 @@ export default function SessionList({
           onClick={startCreate}
           className="btn-primary text-xs py-2"
           disabled={creating}
+          data-shortcut="new"
+          title={`${t('session.new')} (N)`}
         >
           + {t('session.new')}
         </button>
