@@ -7,12 +7,15 @@ on:
 jobs:
   claude-command:
     # issue_comment fires on both issues and PRs — filter for @claude mention.
-    # Only people with repo access may drive this self-hosted runner.
+    # Only people with repo access may drive this self-hosted runner. The issue
+    # title/body become Claude's prompt, so the issue author needs access too:
+    # otherwise an outsider's issue text could steer Claude (prompt injection).
     if: >-
       contains(github.event.comment.body, '@claude') &&
       !github.event.issue.pull_request &&
       github.event.comment.user.login != 'github-actions[bot]' &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: self-hosted
     permissions:
       contents: write

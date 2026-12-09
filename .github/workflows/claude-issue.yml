@@ -6,7 +6,11 @@ on:
 
 jobs:
   claude-work:
-    if: github.event.label.name == 'claude-fix'
+    # The issue title/body become Claude's prompt: only issues written by people
+    # with repo access, so an outsider's text can't steer Claude (prompt injection).
+    if: >-
+      github.event.label.name == 'claude-fix' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: self-hosted
     permissions:
       contents: write
