@@ -10,6 +10,20 @@
   "enabledPlugins": {
     "ponytail@ponytail": true
   },
+  "permissions": {
+    "allow": [
+      "Read(F:/OSgoodYZ/CLITrigger/.worktrees/feature-task-c12gpm/**)",
+      "Edit(F:/OSgoodYZ/CLITrigger/.worktrees/feature-task-c12gpm/**)",
+      "Write(F:/OSgoodYZ/CLITrigger/.worktrees/feature-task-c12gpm/**)",
+      "Bash(*)",
+      "Glob",
+      "Grep",
+      "TodoRead",
+      "TodoWrite",
+      "WebFetch(*)"
+    ],
+    "deny": []
+  },
   "hooks": {
     "Stop": [
       {
@@ -34,19 +48,5 @@
         ]
       }
     ]
-  },
-  "permissions": {
-    "allow": [
-      "Read(F:/OSgoodYZ/CLITrigger/.worktrees/feature-task-c12gpm/**)",
-      "Edit(F:/OSgoodYZ/CLITrigger/.worktrees/feature-task-c12gpm/**)",
-      "Write(F:/OSgoodYZ/CLITrigger/.worktrees/feature-task-c12gpm/**)",
-      "Bash(*)",
-      "Glob",
-      "Grep",
-      "TodoRead",
-      "TodoWrite",
-      "WebFetch(*)"
-    ],
-    "deny": []
   }
 }
