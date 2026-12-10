@@ -66,15 +66,15 @@ describe('SessionWindowsHost layout persistence', () => {
   });
 });
 
-describe('SessionWindowsHost popout held by another project', () => {
+describe('SessionWindowsHost session held by another project', () => {
   const alive = new Set<string>();
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
     value: { query: async () => ({ held: [...alive].map(id => ({ name: `clitrigger:popout-alive:${id}` })) }) },
   });
-  const seedOther = () => localStorage.setItem('sessionGroups:p2', JSON.stringify({
-    groups: [group({ id: 'g2', ownerWindowId: 'popout_x' })], zCounter: 1,
-  }));
+  const seedOther = (over: Record<string, unknown> = { ownerWindowId: 'popout_x' }) =>
+    localStorage.setItem('sessionGroups:p2', JSON.stringify({ groups: [group({ id: 'g2', ...over })], zCounter: 1 }));
+  const otherGroups = () => JSON.parse(localStorage.getItem('sessionGroups:p2')!).groups;
 
   it('raises the live separate window instead of opening a second copy here', async () => {
     alive.add('popout_x');
@@ -82,13 +82,23 @@ describe('SessionWindowsHost popout held by another project', () => {
     renderHost();
     await act(async () => { api.openOrFocus('s1'); });
     expect(states.s1).toBeUndefined();
+    expect(otherGroups()).toHaveLength(1);
   });
 
-  it('opens here when that separate window is gone', async () => {
+  it('moves it here when that separate window is gone', async () => {
     alive.clear();
     seedOther();
     renderHost();
     await act(async () => { api.openOrFocus('s1'); });
     expect(states.s1).toBe('floating');
+    expect(otherGroups()).toEqual([]);
+  });
+
+  it('moves a minimized copy from another project here instead of keeping both', async () => {
+    seedOther({ minimized: true });
+    renderHost();
+    await act(async () => { api.openOrFocus('s1'); });
+    expect(states.s1).toBe('floating');
+    expect(otherGroups()).toEqual([]);
   });
 });

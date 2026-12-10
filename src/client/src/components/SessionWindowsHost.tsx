@@ -350,20 +350,35 @@ function findGroupBySessionId(groups: OpenGroup[], sessionId: string): OpenGroup
   return null;
 }
 
-// A session docked into another project's window and popped out from there is
-// recorded only in THAT project's snapshot, so this host's groups never see it.
-function findForeignPopout(projectId: string, sessionId: string): { owner: string; groupId: string } | null {
+// A session docked into another project's window (and maybe popped out from
+// there) is recorded only in THAT project's snapshot, so this host's groups
+// never see it.
+function findElsewhere(projectId: string, sessionId: string): { projectId: string; groupId: string; owner: string } | null {
   const prefix = lsKey('');
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key?.startsWith(prefix) || key === lsKey(projectId)) continue;
-      const g = readPersisted(key.slice(prefix.length))?.groups.find(x =>
-        !!x.ownerWindowId && x.ownerWindowId !== MAIN_WINDOW_ID && !!findStackContaining(x.root, sessionId));
-      if (g) return { owner: g.ownerWindowId!, groupId: g.id };
+      const otherProjectId = key.slice(prefix.length);
+      const g = readPersisted(otherProjectId)?.groups.find(x => !!findStackContaining(x.root, sessionId));
+      if (g) return { projectId: otherProjectId, groupId: g.id, owner: g.ownerWindowId || MAIN_WINDOW_ID };
     }
   } catch { /* localStorage blocked */ }
   return null;
+}
+
+// Drop one session from another project's snapshot (its group goes too once
+// empty), so opening it here moves it instead of leaving a second copy there.
+function removePersistedSession(projectId: string, sessionId: string): void {
+  const p = readPersisted(projectId);
+  if (!p) return;
+  const groups = p.groups.flatMap((g) => {
+    if (!findStackContaining(g.root, sessionId)) return [g];
+    const root = removeTab(g.root, sessionId);
+    return root ? [{ ...g, root }] : [];
+  });
+  writePersisted(projectId, { ...p, groups });
+  window.dispatchEvent(new CustomEvent('session-windows:changed'));
 }
 
 export default function SessionWindowsHost({
@@ -707,14 +722,19 @@ export default function SessionWindowsHost({
   }, [newGroup]);
 
   const openOrFocus = useCallback((sessionId: string, intent: WindowIntent = 'open') => {
-    const foreign = findGroupBySessionId(groupsRef.current, sessionId) ? null : findForeignPopout(projectId, sessionId);
-    if (!foreign) { openOrFocusHere(sessionId, intent); return; }
+    const elsewhere = findGroupBySessionId(groupsRef.current, sessionId) ? null : findElsewhere(projectId, sessionId);
+    if (!elsewhere) { openOrFocusHere(sessionId, intent); return; }
+    const moveHere = () => {
+      removePersistedSession(elsewhere.projectId, sessionId);
+      openOrFocusHere(sessionId, intent);
+    };
+    if (elsewhere.owner === MAIN_WINDOW_ID) { moveHere(); return; }
     // Already in a live separate window: raise it rather than open a second
-    // copy here. A dead popout's stale record just falls through to open.
+    // copy here. A dead popout's stale record is moved like any other.
     void heldPopoutIds().then((held) => {
-      if (!held.has(foreign.owner)) { openOrFocusHere(sessionId, intent); return; }
-      focusPopoutWindow(foreign.owner);
-      busRef.current?.post({ t: 'group-focus', popoutId: foreign.owner, groupId: foreign.groupId });
+      if (!held.has(elsewhere.owner)) { moveHere(); return; }
+      focusPopoutWindow(elsewhere.owner);
+      busRef.current?.post({ t: 'group-focus', popoutId: elsewhere.owner, groupId: elsewhere.groupId });
     });
   }, [projectId, openOrFocusHere]);
 
