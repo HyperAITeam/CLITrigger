@@ -137,6 +137,7 @@ export default function DiscussionForm({
   return (
     <div
       className="card p-5 space-y-5"
+      data-shortcut-form
       onKeyDown={(e) => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canSubmit && !submitting) { e.preventDefault(); handleSubmit(); }
       }}
@@ -406,12 +407,14 @@ export default function DiscussionForm({
       )}
 
       <div className="flex justify-end gap-3 pt-2 border-t border-warm-100">
-        <button type="button" onClick={onCancel} className="btn-secondary text-xs py-2">{t('header.cancel')}</button>
+        <button type="button" onClick={onCancel} className="btn-secondary text-xs py-2" data-shortcut="cancel" title="Esc">{t('header.cancel')}</button>
         <button
           type="button"
           onClick={handleSubmit}
           disabled={!canSubmit || submitting}
           className="btn-primary text-xs py-2"
+          data-shortcut="save"
+          title="Ctrl+S"
         >
           {submitting ? t('header.saving') : mode === 'create' ? t('discussions.add') : t('header.save')}
         </button>

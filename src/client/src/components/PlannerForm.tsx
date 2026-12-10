@@ -157,6 +157,7 @@ export default function PlannerForm({ existingTags, editItem, initialDueDate, on
   return (
     <div
       className="card p-5"
+      data-shortcut-form
       style={{ borderColor: 'var(--color-accent)', borderWidth: '1px' }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && title.trim() && !saving) { e.preventDefault(); handleSubmit(); }
@@ -319,8 +320,8 @@ export default function PlannerForm({ existingTags, editItem, initialDueDate, on
       </div>
 
       <div className="flex justify-end gap-3">
-        <button className="btn-ghost text-xs" onClick={onCancel}>{t('plannerForm.cancel')}</button>
-        <button className="btn-primary text-xs py-2" onClick={handleSubmit} disabled={!title.trim() || saving}>
+        <button className="btn-ghost text-xs" onClick={onCancel} data-shortcut="cancel" title="Esc">{t('plannerForm.cancel')}</button>
+        <button className="btn-primary text-xs py-2" onClick={handleSubmit} disabled={!title.trim() || saving} data-shortcut="save" title="Ctrl+S">
           {t('plannerForm.save')}
         </button>
       </div>

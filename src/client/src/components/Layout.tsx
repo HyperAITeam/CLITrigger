@@ -32,7 +32,8 @@ export default function Layout({ children, onLogout, authRequired, connected, on
   // and preventDefault the keys they claim, so a prevented event is skipped.
   // Targets are found by data attribute, so the owning views need no wiring:
   // Ctrl+1~9 → Nth project tab, Alt+1~9 → Nth automation sub-tab,
-  // N → the current view's "new" button, Ctrl+Enter in a form's textarea → submit.
+  // N → the current view's "new" button, Ctrl+Enter in a form's textarea → submit,
+  // Ctrl+S / Esc inside a form → its data-shortcut="save" / "cancel" button.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.shiftKey) return;
@@ -48,6 +49,9 @@ export default function Layout({ children, onLogout, authRequired, connected, on
         e.preventDefault();
         target.form.requestSubmit();
         return;
+      } else if (!e.altKey && ((mod && e.code === 'KeyS') || (!mod && e.key === 'Escape'))) {
+        const form = target.closest('form, [data-shortcut-form]');
+        button = form?.querySelector<HTMLElement>(`[data-shortcut="${e.key === 'Escape' ? 'cancel' : 'save'}"]`) ?? undefined;
       } else if (!mod && !e.altKey && e.code === 'KeyN'
         && !target.matches('input, textarea, select') && !target.isContentEditable
         && !document.querySelector('.z-modal')) {

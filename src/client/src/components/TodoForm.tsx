@@ -424,6 +424,8 @@ export default function TodoForm({
           type="button"
           onClick={onCancel}
           className="btn-ghost text-sm"
+          data-shortcut="cancel"
+          title="Esc"
         >
           {t('todoForm.cancel')}
         </button>
@@ -431,6 +433,8 @@ export default function TodoForm({
           type="submit"
           disabled={!title.trim()}
           className="btn-primary text-sm"
+          data-shortcut="save"
+          title="Ctrl+S"
         >
           {t('todoForm.save')}
         </button>

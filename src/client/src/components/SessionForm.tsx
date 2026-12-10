@@ -225,10 +225,10 @@ export default function SessionForm({ projectId, initial, onSave, onCancel, proj
         />
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="btn-secondary text-xs py-1.5 px-3">
+        <button type="button" onClick={onCancel} className="btn-secondary text-xs py-1.5 px-3" data-shortcut="cancel" title="Esc">
           {t('form.cancel')}
         </button>
-        <button type="submit" className="btn-primary text-xs py-1.5 px-3">
+        <button type="submit" className="btn-primary text-xs py-1.5 px-3" data-shortcut="save" title="Ctrl+S">
           {isEdit ? t('session.save') : t('session.create')}
         </button>
       </div>

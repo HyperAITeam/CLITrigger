@@ -201,6 +201,8 @@ export default function ScheduleForm({
           type="button"
           onClick={onCancel}
           className="btn-ghost text-sm"
+          data-shortcut="cancel"
+          title="Esc"
         >
           {t('scheduleForm.cancel')}
         </button>
@@ -208,6 +210,8 @@ export default function ScheduleForm({
           type="submit"
           disabled={!canSubmit}
           className="btn-primary text-sm"
+          data-shortcut="save"
+          title="Ctrl+S"
         >
           {t('scheduleForm.save')}
         </button>
