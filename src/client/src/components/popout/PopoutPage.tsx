@@ -396,7 +396,10 @@ export default function PopoutPage({ sendMessage, subscribeBinary, onEvent }: Po
   const remoteHitsRef = useRef<Map<string, {
     hit: boolean; focusAt: number; at: number; rect?: DockTargetRect; zone?: DockSide | null;
   }>>(new Map());
-  const pendingDockAckRef = useRef<{ to: string; commitId: string; ids: string[]; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // Keyed by commitId, no expiry: an accepted ack means the receiver already
+  // shows the sessions, so even a late one must drop our copies.
+  // ponytail: entries for a receiver that never answers stay — a few strings
+  const pendingDockAcksRef = useRef<Map<string, { to: string; ids: string[] }>>(new Map());
   const lastProbeAtRef = useRef(0);
   const remote = useMemo(() => ({
     begin() { remoteHitsRef.current.clear(); lastProbeAtRef.current = 0; },
@@ -419,11 +422,7 @@ export default function PopoutPage({ sendMessage, subscribeBinary, onEvent }: Po
     },
     commit(to: string, ev: MouseEvent, sessions: { id: string; color?: string; intentInfo?: unknown }[], activeId?: string) {
       const commitId = `${popoutId}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-      if (pendingDockAckRef.current) clearTimeout(pendingDockAckRef.current.timer);
-      pendingDockAckRef.current = {
-        to, commitId, ids: sessions.map(s => s.id),
-        timer: setTimeout(() => { pendingDockAckRef.current = null; }, 600),
-      };
+      pendingDockAcksRef.current.set(commitId, { to, ids: sessions.map(s => s.id) });
       busRef.current?.post({ t: 'dock-commit', from: popoutId, to, x: ev.screenX, y: ev.screenY, commitId, sessions, activeId });
     },
     end() { remoteHitsRef.current.clear(); busRef.current?.post({ t: 'dock-end', from: popoutId }); },
@@ -740,10 +739,9 @@ export default function PopoutPage({ sendMessage, subscribeBinary, onEvent }: Po
       // rejected or missing ack the tabs simply stay where they were. The
       // functional updates apply in order; when the last one empties the
       // tree, removeTabFromGroup closes this window.
-      const pending = pendingDockAckRef.current;
-      if (pending && pending.commitId === msg.commitId && pending.to === msg.from) {
-        clearTimeout(pending.timer);
-        pendingDockAckRef.current = null;
+      const pending = pendingDockAcksRef.current.get(msg.commitId);
+      if (pending && pending.to === msg.from) {
+        pendingDockAcksRef.current.delete(msg.commitId);
         if (msg.accepted) for (const id of pending.ids) removeTabFromGroup(id);
       }
     }
