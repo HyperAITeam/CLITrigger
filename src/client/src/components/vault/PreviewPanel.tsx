@@ -1,7 +1,7 @@
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  FolderOpen, Loader2, AlertCircle, Copy, ExternalLink,
+  FolderOpen, Loader2, AlertCircle, Copy, ExternalLink, Maximize2, Minimize2,
   Pencil, Save, Check, Search, Highlighter, Eraser, Trash2, Undo2, Redo2, MousePointer2,
 } from 'lucide-react';
 import CodeMirror, { EditorView, type ReactCodeMirrorRef } from '@uiw/react-codemirror';
@@ -75,6 +75,7 @@ export function PreviewPanel({
   const [binaryMime, setBinaryMime] = useState<string | null>(null);
   const [meta, setMeta] = useState<{ size: number; mtime: number } | null>(null);
   const [editMode, setEditMode] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [editorValue, setEditorValue] = useState('');
   const [savedValue, setSavedValue] = useState('');
   const [savedMtime, setSavedMtime] = useState<number | null>(null);
@@ -530,7 +531,10 @@ export function PreviewPanel({
   }
 
   return (
-    <div className="flex-1 min-h-0 min-w-0 flex flex-col">
+    <div
+      className={fullscreen ? 'fixed inset-0 z-modal flex flex-col' : 'flex-1 min-h-0 min-w-0 flex flex-col'}
+      style={fullscreen ? { backgroundColor: 'var(--color-bg-card)' } : undefined}
+    >
       <div className="flex items-center gap-2 px-3 py-2 border-b border-warm-200 text-xs">
         {iconFor(entry, false)}
         <span className="truncate font-medium text-warm-800">{path}</span>
@@ -618,6 +622,13 @@ export function PreviewPanel({
             title={`${t('files.copyPath')} (Alt+Shift+C)`}
           >
             <Copy className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setFullscreen((v) => !v)}
+            className="p-1 rounded-md hover:bg-warm-100 text-warm-500 hover:text-warm-700"
+            title={fullscreen ? t('web.exitFullscreen') : t('web.fullscreen')}
+          >
+            {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
         </div>
       </div>
