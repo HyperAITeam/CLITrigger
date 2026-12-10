@@ -350,6 +350,22 @@ function findGroupBySessionId(groups: OpenGroup[], sessionId: string): OpenGroup
   return null;
 }
 
+// A session docked into another project's window and popped out from there is
+// recorded only in THAT project's snapshot, so this host's groups never see it.
+function findForeignPopout(projectId: string, sessionId: string): { owner: string; groupId: string } | null {
+  const prefix = lsKey('');
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(prefix) || key === lsKey(projectId)) continue;
+      const g = readPersisted(key.slice(prefix.length))?.groups.find(x =>
+        !!x.ownerWindowId && x.ownerWindowId !== MAIN_WINDOW_ID && !!findStackContaining(x.root, sessionId));
+      if (g) return { owner: g.ownerWindowId!, groupId: g.id };
+    }
+  } catch { /* localStorage blocked */ }
+  return null;
+}
+
 export default function SessionWindowsHost({
   projectId,
   sessions,
@@ -658,7 +674,7 @@ export default function SessionWindowsHost({
 
   // ── Public, sessionId-keyed API ───────────────────────────────────────────
 
-  const openOrFocus = useCallback((sessionId: string, intent: WindowIntent = 'open') => {
+  const openOrFocusHere = useCallback((sessionId: string, intent: WindowIntent) => {
     setGroups((prev) => {
       const existing = findGroupBySessionId(prev, sessionId);
       zCounterRef.current += 1;
@@ -689,6 +705,18 @@ export default function SessionWindowsHost({
       return [...prev, newGroup(sessionId, intent)];
     });
   }, [newGroup]);
+
+  const openOrFocus = useCallback((sessionId: string, intent: WindowIntent = 'open') => {
+    const foreign = findGroupBySessionId(groupsRef.current, sessionId) ? null : findForeignPopout(projectId, sessionId);
+    if (!foreign) { openOrFocusHere(sessionId, intent); return; }
+    // Already in a live separate window: raise it rather than open a second
+    // copy here. A dead popout's stale record just falls through to open.
+    void heldPopoutIds().then((held) => {
+      if (!held.has(foreign.owner)) { openOrFocusHere(sessionId, intent); return; }
+      focusPopoutWindow(foreign.owner);
+      busRef.current?.post({ t: 'group-focus', popoutId: foreign.owner, groupId: foreign.groupId });
+    });
+  }, [projectId, openOrFocusHere]);
 
   const focus = useCallback((sessionId: string) => {
     setGroups((prev) => {

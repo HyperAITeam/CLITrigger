@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, act } from '@testing-library/react';
 import type { Session } from '../types';
 
 // The window chrome itself isn't under test: only what the host restores and saves.
@@ -8,7 +8,7 @@ vi.mock('../hooks/useDialog', () => ({ useDialog: () => ({ confirm: async () => 
 
 const { I18nProvider } = await import('../i18n');
 const { ToastProvider } = await import('../hooks/useToast');
-const { default: SessionWindowsHost, useSessionWindowStates } = await import('./SessionWindowsHost');
+const { default: SessionWindowsHost, useSessionWindowStates, useSessionWindows } = await import('./SessionWindowsHost');
 
 const KEY = 'sessionGroups:p1';
 const group = (over: Record<string, unknown>) => ({
@@ -20,8 +20,10 @@ const seed = (groups: unknown[]) => localStorage.setItem(KEY, JSON.stringify({ g
 const saved = () => JSON.parse(localStorage.getItem(KEY)!).groups[0];
 
 let states: Record<string, string> = {};
+let api: ReturnType<typeof useSessionWindows>;
 function Probe() {
   states = useSessionWindowStates();
+  api = useSessionWindows();
   return null;
 }
 const renderHost = () => render(
@@ -61,5 +63,32 @@ describe('SessionWindowsHost layout persistence', () => {
     seed([group({ x: 1800, y: 900, w: 1200, h: 700 })]);
     renderHost();
     expect(saved()).toMatchObject({ x: 1800, y: 900, w: 1200, h: 700 });
+  });
+});
+
+describe('SessionWindowsHost popout held by another project', () => {
+  const alive = new Set<string>();
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: { query: async () => ({ held: [...alive].map(id => ({ name: `clitrigger:popout-alive:${id}` })) }) },
+  });
+  const seedOther = () => localStorage.setItem('sessionGroups:p2', JSON.stringify({
+    groups: [group({ id: 'g2', ownerWindowId: 'popout_x' })], zCounter: 1,
+  }));
+
+  it('raises the live separate window instead of opening a second copy here', async () => {
+    alive.add('popout_x');
+    seedOther();
+    renderHost();
+    await act(async () => { api.openOrFocus('s1'); });
+    expect(states.s1).toBeUndefined();
+  });
+
+  it('opens here when that separate window is gone', async () => {
+    alive.clear();
+    seedOther();
+    renderHost();
+    await act(async () => { api.openOrFocus('s1'); });
+    expect(states.s1).toBe('floating');
   });
 });
