@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import Button from '../../components/Button';
@@ -10,11 +10,13 @@ interface SkillsPanelProps {
   saving: boolean;
   onSave: (name: string, content: string) => Promise<void>;
   onToggle: (name: string, enabled: boolean) => Promise<void>;
+  // The open skill's name while it has unsaved edits, otherwise null.
+  onDirtyChange?: (skill: string | null) => void;
 }
 
 // Project-scoped skills (<directory>/<name>/SKILL.md): list with the
 // frontmatter description, expand a row to edit the SKILL.md in place.
-export default function SkillsPanel({ skills, directory, saving, onSave, onToggle }: SkillsPanelProps) {
+export default function SkillsPanel({ skills, directory, saving, onSave, onToggle, onDirtyChange }: SkillsPanelProps) {
   const { t } = useI18n();
   const [openName, setOpenName] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -22,6 +24,17 @@ export default function SkillsPanel({ skills, directory, saving, onSave, onToggl
   const list = skills ?? [];
   const open = list.find((s) => s.name === openName) ?? null;
   const dirty = !!open && draft !== open.content;
+
+  // A skill rewritten on disk (e.g. by a port) replaces the draft, as the
+  // instruction-file editor does; a stale draft would undo the change on save.
+  const openContent = open?.content;
+  useEffect(() => {
+    if (openContent !== undefined) setDraft(openContent);
+  }, [openContent]);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty ? openName : null);
+  }, [dirty, openName, onDirtyChange]);
 
   const toggle = (skill: HarnessSkill) => {
     if (openName === skill.name) {

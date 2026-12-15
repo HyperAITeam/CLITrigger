@@ -37,6 +37,10 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
   // creates it). Reset implicitly on remount per project/cli.
   const [creatingLocal, setCreatingLocal] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Unsaved editor drafts a port would overwrite (CLAUDE.local.md is never ported).
+  const [unsavedMemory, setUnsavedMemory] = useState(false);
+  const [unsavedSkill, setUnsavedSkill] = useState<string | null>(null);
+  const [unsavedHooks, setUnsavedHooks] = useState(false);
 
   const handleSaveSettings = async (patch: HarnessSettings) => {
     setSavingSettings(true);
@@ -226,10 +230,23 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
         </div>
       )}
 
-      <PortBox projectId={projectId} cli={cli} snapshot={snapshot} onPorted={onReload} onError={setError} />
+      <PortBox
+        projectId={projectId}
+        cli={cli}
+        snapshot={snapshot}
+        unsaved={{ memory: unsavedMemory, skill: unsavedSkill, hooks: unsavedHooks }}
+        onPorted={onReload}
+        onError={setError}
+      />
 
       <SettingsForm cli={cli} settings={snapshot.settings} saving={savingSettings} onSave={handleSaveSettings} />
-      <MemoryEditor filePath={snapshot.filePaths.memory} content={snapshot.memory} saving={savingMemory} onSave={handleSaveMemory} />
+      <MemoryEditor
+        filePath={snapshot.filePaths.memory}
+        content={snapshot.memory}
+        saving={savingMemory}
+        onSave={handleSaveMemory}
+        onDirtyChange={setUnsavedMemory}
+      />
 
       {/* CLAUDE.local.md — shown when it exists; otherwise a create affordance */}
       {cli === 'claude' && snapshot.filePaths.localMemory && (
@@ -260,6 +277,7 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
         onSave={handleSaveHooks}
         onToggle={handleToggleHook}
         named={cli === 'antigravity'}
+        onDirtyChange={setUnsavedHooks}
       />
       <SkillsPanel
         skills={snapshot.skills}
@@ -267,6 +285,7 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
         saving={savingSkill}
         onSave={handleSaveSkill}
         onToggle={handleToggleSkill}
+        onDirtyChange={setUnsavedSkill}
       />
       <PluginsPanel
         plugins={snapshot.plugins}

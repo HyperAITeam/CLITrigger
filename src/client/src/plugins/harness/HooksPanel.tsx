@@ -16,6 +16,8 @@ interface HooksPanelProps {
   onToggle: (event: string, index: number, enabled: boolean) => Promise<void>;
   // Antigravity shape: { hookName: { enabled?, EventName: [...] } }, toggled per name.
   named?: boolean;
+  // Whether the JSON editor holds unsaved edits.
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 // Claude/Codex hooks shape (loosely): { EventName: [{ matcher?, hooks: [{ type, command }] }] }.
@@ -33,7 +35,7 @@ function asEntries(value: unknown): HookEntry[] | null {
   return value.filter((v): v is HookEntry => typeof v === 'object' && v !== null);
 }
 
-export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onSave, onToggle, named }: HooksPanelProps) {
+export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onSave, onToggle, named, onDirtyChange }: HooksPanelProps) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -101,10 +103,18 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
     );
   };
 
+  // Keyed on the text, not the object: every snapshot reload brings a new
+  // object, and resetting then would throw away an unsaved JSON edit.
+  const savedJson = JSON.stringify(hooks ?? {}, null, 2);
   useEffect(() => {
-    setDraft(JSON.stringify(hooks ?? {}, null, 2));
+    setDraft(savedJson);
     setJsonError(null);
-  }, [hooks]);
+  }, [savedJson]);
+
+  const dirty = editing && draft !== savedJson;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const handleSave = async () => {
     let parsed: unknown;
@@ -162,7 +172,7 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
               variant="ghost"
               size="sm"
               onClick={() => {
-                setDraft(JSON.stringify(hooks ?? {}, null, 2));
+                setDraft(savedJson);
                 setJsonError(null);
                 setEditing(false);
               }}

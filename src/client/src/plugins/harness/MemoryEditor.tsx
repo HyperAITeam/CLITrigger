@@ -8,6 +8,9 @@ interface MemoryEditorProps {
   content: string;
   saving: boolean;
   onSave: (next: string) => Promise<void>;
+  // Told whether the draft differs from the file, so actions that rewrite the
+  // file (port) can warn before the draft is replaced.
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 // Case-insensitive start offsets of every occurrence of needle in haystack.
@@ -29,7 +32,7 @@ export function findMatches(haystack: string, needle: string): number[] {
 // expand toggle so long files can be read without scrolling a tiny box.
 // Ctrl+F opens an in-editor find bar (the browser's own find cannot search
 // textarea content).
-export default function MemoryEditor({ filePath, content, saving, onSave }: MemoryEditorProps) {
+export default function MemoryEditor({ filePath, content, saving, onSave, onDirtyChange }: MemoryEditorProps) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(content);
   const [expanded, setExpanded] = useState(false);
@@ -48,6 +51,10 @@ export default function MemoryEditor({ filePath, content, saving, onSave }: Memo
 
   const dirty = draft !== content;
   const fileName = filePath.split(/[\\/]/).pop() || filePath;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const matches = useMemo(() => findMatches(draft, query), [draft, query]);
   // draft edits can shrink the match list under a stale index.

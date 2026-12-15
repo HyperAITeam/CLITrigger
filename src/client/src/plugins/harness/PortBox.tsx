@@ -11,6 +11,8 @@ interface PortBoxProps {
   // The tab's current files: the plan is recomputed whenever they change, so
   // the box also tells when the source moved on since the last port.
   snapshot: HarnessSnapshot;
+  // Editors in this tab holding unsaved edits (skill: the open skill's name).
+  unsaved: { memory: boolean; skill: string | null; hooks: boolean };
   onPorted: () => Promise<void>;
   // null clears the tab's error banner.
   onError: (message: string | null) => void;
@@ -30,9 +32,22 @@ function describePlan(plan: PortPlan, t: (key: string) => string): string[] {
   return lines;
 }
 
+/** Unsaved drafts this port would replace: only those whose file it rewrites (the editors reload from disk after). */
+export function overwrittenDrafts(plan: PortPlan, memoryPath: string, unsaved: PortBoxProps['unsaved']): string[] {
+  const names: string[] = [];
+  if (unsaved.memory && plan.files.some((file) => file.path === memoryPath)) {
+    names.push(memoryPath.split(/[\\/]/).pop() || memoryPath);
+  }
+  if (unsaved.skill && plan.skills.some((skill) => skill.name === unsaved.skill && skill.action !== 'same')) {
+    names.push(`/${unsaved.skill}`);
+  }
+  if (unsaved.hooks && plan.hooks.length > 0) names.push('Hooks');
+  return names;
+}
+
 // Claude tabs import from the AGENTS.md side (Codex and Antigravity share it);
 // the other tabs import from Claude.
-export default function PortBox({ projectId, cli, snapshot, onPorted, onError }: PortBoxProps) {
+export default function PortBox({ projectId, cli, snapshot, unsaved, onPorted, onError }: PortBoxProps) {
   const { t } = useI18n();
   const { confirm } = useDialog();
   const from: CliId = cli === 'claude' ? 'codex' : 'claude';
@@ -55,8 +70,17 @@ export default function PortBox({ projectId, cli, snapshot, onPorted, onError }:
 
   const handlePort = async () => {
     if (!plan) return;
-    const message = [t(reverse ? 'harness.port.confirmReverse' : 'harness.port.confirm'), '', ...lines.map((line) => `• ${line}`)].join('\n');
-    if (!(await confirm({ message, confirmLabel: t('harness.port.apply') }))) return;
+    const overwritten = overwrittenDrafts(plan, snapshot.filePaths.memory, unsaved);
+    const warning = overwritten.length > 0
+      ? [t('harness.port.unsaved').replace('{files}', () => overwritten.join(', ')), '']
+      : [];
+    const message = [
+      ...warning,
+      t(reverse ? 'harness.port.confirmReverse' : 'harness.port.confirm'),
+      '',
+      ...lines.map((line) => `• ${line}`),
+    ].join('\n');
+    if (!(await confirm({ message, confirmLabel: t('harness.port.apply'), danger: overwritten.length > 0 }))) return;
     setPorting(true);
     onError(null);
     try {
