@@ -408,7 +408,7 @@ export default function DiscussionDetail({ onEvent, connected }: DiscussionDetai
         )}
       </div>
 
-      <div className="mb-4 rounded-xl border border-warm-150 bg-warm-50/80 p-4">
+      <div className="mb-4 rounded-xl border border-theme-border bg-warm-50/80 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-lg font-semibold text-warm-800">{discussion.title}</h1>
@@ -610,8 +610,8 @@ export default function DiscussionDetail({ onEvent, connected }: DiscussionDetai
                           isUser
                             ? 'bg-accent/10 text-warm-700 ml-auto'
                             : message.status === 'failed'
-                            ? 'bg-status-error/5 border border-warm-150'
-                            : 'bg-warm-50 border border-warm-150'
+                            ? 'bg-status-error/5 border border-theme-border'
+                            : 'bg-warm-50 border border-theme-border'
                         } ${canCollapse ? 'cursor-pointer' : ''}`}
                         onClick={canCollapse ? () => {
                           const sel = window.getSelection();

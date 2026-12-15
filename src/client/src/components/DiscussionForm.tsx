@@ -264,7 +264,7 @@ export default function DiscussionForm({
             </div>
 
             {agents.length === 0 ? (
-              <p className="text-xs text-warm-400 py-3 px-4 bg-warm-50 rounded-xl border border-warm-150">{t('agents.empty')}</p>
+              <p className="text-xs text-warm-400 py-3 px-4 bg-warm-50 rounded-xl border border-theme-border">{t('agents.empty')}</p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {agents.map((agent) => {

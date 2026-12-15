@@ -144,7 +144,7 @@ export default function AgentManager({ projectId, agents, onAgentsChange }: Agen
       {/* Agent list */}
       <div className="space-y-2">
         {agents.map((agent) => (
-          <div key={agent.id} className="flex items-center gap-3 p-3 rounded-xl bg-warm-50 border border-warm-150 hover:border-warm-250 transition-colors group">
+          <div key={agent.id} className="flex items-center gap-3 p-3 rounded-xl bg-warm-50 border border-theme-border hover:border-theme-border-strong transition-colors group">
             <div
               className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0 shadow-sm"
               style={{ backgroundColor: agent.avatar_color || '#6366f1' }}

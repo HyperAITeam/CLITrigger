@@ -156,7 +156,7 @@ export function TunnelSettingsPanel({ onClose }: PanelProps) {
         </button>
 
         {showGuide && (
-          <div className="mt-3 p-3 bg-warm-50 border border-warm-150 rounded-lg text-xs text-warm-600 space-y-2">
+          <div className="mt-3 p-3 bg-warm-50 border border-theme-border rounded-lg text-xs text-warm-600 space-y-2">
             <p className="font-semibold text-warm-700 mb-1">{t('tunnel.guide.heading')}</p>
             <ol className="list-decimal list-inside space-y-1 ml-1">
               <li><code className="font-mono">cloudflared tunnel login</code></li>
