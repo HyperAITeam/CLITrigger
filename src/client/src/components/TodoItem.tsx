@@ -600,7 +600,7 @@ export default function TodoItem({ todo, allTodos = [], projectCliTool, projectI
           {canStop && (
             <button
               onClick={() => onStop(todo.id)}
-              className="p-1.5 text-status-error/60 hover:text-status-error hover:bg-status-error/10 rounded-lg transition-colors"
+              className="p-1.5 text-theme-muted hover:text-status-error hover:bg-status-error/10 rounded-lg transition-colors"
               title={t('todo.stop')}
             >
               <Square size={14} />

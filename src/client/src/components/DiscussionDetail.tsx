@@ -462,7 +462,7 @@ export default function DiscussionDetail({ onEvent, connected }: DiscussionDetai
               </div>
               <button
                 onClick={handleStart}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-status-success/15 text-status-success hover:bg-status-success/25 border border-status-success/30 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-accent/10 text-accent hover:bg-accent/20 border border-accent/30 transition-colors"
               >
                 <RotateCcw size={14} />
                 {t('discussions.retry')}

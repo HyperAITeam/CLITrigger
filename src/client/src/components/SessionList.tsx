@@ -508,7 +508,7 @@ export default function SessionList({
                       {canStart && (
                         <button
                           onClick={() => openOrFocus(session.id, 'start')}
-                          className="p-1.5 text-status-success hover:bg-status-success/10 rounded-md transition-colors"
+                          className="p-1.5 text-theme-muted hover:text-accent hover:bg-theme-hover rounded-md transition-colors"
                           title={t('session.start')}
                         >
                           <Play size={16} />
@@ -517,7 +517,7 @@ export default function SessionList({
                       {canResume && (
                         <button
                           onClick={() => openOrFocus(session.id, 'resume')}
-                          className="p-1.5 text-accent hover:bg-accent/10 rounded-md transition-colors"
+                          className="p-1.5 text-theme-muted hover:text-accent hover:bg-theme-hover rounded-md transition-colors"
                           title={t('session.resumeHint') || t('session.resume')}
                         >
                           <RotateCcw size={16} />
@@ -534,7 +534,7 @@ export default function SessionList({
                       {canStop && (
                         <button
                           onClick={() => onStopSession(session.id)}
-                          className="p-1.5 text-status-warning hover:bg-status-warning/10 rounded-md transition-colors"
+                          className="p-1.5 text-theme-muted hover:text-status-error hover:bg-status-error/10 rounded-md transition-colors"
                           title={t('session.stop')}
                         >
                           <Square size={16} />

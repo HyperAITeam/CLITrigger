@@ -115,7 +115,7 @@ function TaskNodeComponent({ data }: NodeProps) {
         {canStop && (
           <button
             onClick={(e) => { e.stopPropagation(); onStop(todo.id); }}
-            className="p-1 text-status-error/60 hover:text-status-error hover:bg-status-error/10 rounded-md transition-colors"
+            className="p-1 text-theme-muted hover:text-status-error hover:bg-status-error/10 rounded-md transition-colors"
             title={t('todo.stop')}
           >
             <Square size={12} />

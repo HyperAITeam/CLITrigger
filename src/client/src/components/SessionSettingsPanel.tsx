@@ -426,7 +426,7 @@ export default function SessionSettingsPanel({ onClose }: PanelProps) {
                         type="button"
                         onClick={handleSaveEdit}
                         disabled={savingEdit || !editName.trim()}
-                        className="p-1.5 text-status-success hover:bg-status-success/10 rounded-md"
+                        className="p-1.5 text-accent hover:bg-accent/10 rounded-md"
                         title={t('sessionSettings.tags.save')}
                       >
                         <Check size={14} />
@@ -544,7 +544,7 @@ export default function SessionSettingsPanel({ onClose }: PanelProps) {
                         type="button"
                         onClick={handleSaveAliasEdit}
                         disabled={savingAliasEdit || !editAliasName.trim() || !editAliasCmd.trim()}
-                        className="p-1.5 text-status-success hover:bg-status-success/10 rounded-md"
+                        className="p-1.5 text-accent hover:bg-accent/10 rounded-md"
                         title={t('common.save')}
                       >
                         <Check size={14} />

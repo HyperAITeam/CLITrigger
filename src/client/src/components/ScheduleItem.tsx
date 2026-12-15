@@ -172,7 +172,7 @@ export default function ScheduleItem({ schedule, onToggle, onDelete, onEdit, onT
           <button
             onClick={handleTrigger}
             disabled={triggering}
-            className="p-1.5 text-status-warning hover:text-status-warning hover:bg-status-warning/10 rounded-lg transition-colors disabled:opacity-30"
+            className="p-1.5 text-theme-muted hover:text-accent hover:bg-theme-hover rounded-lg transition-colors disabled:opacity-30"
             title={t('schedule.trigger')}
           >
             <Play size={14} />
@@ -181,11 +181,7 @@ export default function ScheduleItem({ schedule, onToggle, onDelete, onEdit, onT
           {/* Toggle active/pause */}
           <button
             onClick={() => onToggle(schedule.id, !schedule.is_active)}
-            className={`p-1.5 rounded-lg transition-colors ${
-              schedule.is_active
-                ? 'text-status-warning/60 hover:text-status-warning hover:bg-status-warning/10'
-                : 'text-status-success/60 hover:text-status-success hover:bg-status-success/10'
-            }`}
+            className="p-1.5 rounded-lg transition-colors text-theme-muted hover:text-accent hover:bg-theme-hover"
             title={schedule.is_active ? t('schedule.pause') : t('schedule.activate')}
           >
             {schedule.is_active ? (
@@ -293,7 +289,7 @@ export default function ScheduleItem({ schedule, onToggle, onDelete, onEdit, onT
                           <button
                             onClick={() => handleCleanupRun(run)}
                             disabled={isActing}
-                            className="p-1 text-status-warning/60 hover:text-status-warning hover:bg-status-warning/10 rounded-md transition-colors disabled:opacity-30"
+                            className="p-1 text-theme-muted hover:text-status-error hover:bg-status-error/10 rounded-md transition-colors disabled:opacity-30"
                             title={t('todo.cleanup')}
                           >
                             <Trash2 size={12} />

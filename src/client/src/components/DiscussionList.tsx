@@ -169,7 +169,7 @@ export default function DiscussionList({
                     {canStart && (
                       <button
                         onClick={() => onStartDiscussion(discussion.id)}
-                        className="p-1.5 text-status-success hover:bg-status-success/10 rounded-md transition-colors"
+                        className="p-1.5 text-theme-muted hover:text-accent hover:bg-theme-hover rounded-md transition-colors"
                         title={t('header.runAll')}
                       >
                         <Play size={16} />
@@ -178,7 +178,7 @@ export default function DiscussionList({
                     {canStop && (
                       <button
                         onClick={() => onStopDiscussion(discussion.id)}
-                        className="p-1.5 text-status-warning hover:bg-status-warning/10 rounded-md transition-colors"
+                        className="p-1.5 text-theme-muted hover:text-accent hover:bg-theme-hover rounded-md transition-colors"
                         title={t('discussions.pause')}
                       >
                         <Pause size={16} />
