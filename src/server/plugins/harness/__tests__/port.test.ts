@@ -106,6 +106,11 @@ describe('portHarness: Claude → Codex', () => {
     expect(again.changed).toBe(false);
     expect(again.memory).toBe('same');
     expect(again.skills).toEqual([{ name: 'deploy', action: 'same' }]);
+
+    // AGENTS.md is just Claude's own copy now: the Claude tab has nothing to import back.
+    const back = await portHarness(dir, 'codex', 'claude', true);
+    expect(back.changed).toBe(false);
+    expect(back.memory).toBe('same');
   });
 
   it('copies nothing from CLAUDE.md when it already imports AGENTS.md', async () => {

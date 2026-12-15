@@ -92,10 +92,12 @@ export async function portHarness(projectPath: string, from: CliId, to: CliId, d
         writeMemory(to, target.filePaths.memory, next);
       }
     }
+  } else if (hasPortedBlock(source.memory) && !mergePortedMemory(source.memory, '').trim()) {
+    // AGENTS.md is only the copy of CLAUDE.md: nothing new for Claude ('same').
   } else if (hasPortedBlock(source.memory)) {
-    // AGENTS.md holds a copy of CLAUDE.md. Importing AGENTS.md as-is would make
-    // Claude read that copy twice, so CLAUDE.md's current text takes the block's
-    // place (unwrapped) and CLAUDE.md keeps only the import.
+    // AGENTS.md holds a copy of CLAUDE.md plus its own content. Importing it
+    // as-is would make Claude read the copy twice, so CLAUDE.md's current text
+    // takes the block's place (unwrapped) and CLAUDE.md keeps only the import.
     const claudeBody = target.memory.replace(IMPORT_AGENTS, '').trim();
     plan.memory = 'merged';
     writeMemory(from, source.filePaths.memory, mergePortedMemory(source.memory, claudeBody));
