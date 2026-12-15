@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { useDialog } from '../../hooks/useDialog';
 import { useToast } from '../../hooks/useToast';
@@ -9,11 +9,13 @@ import type { HarnessIssue } from './types';
 
 interface HarnessCheckProps {
   projectId: string;
+  // Changes whenever the panel reloads harness files; shown results are re-checked then.
+  refreshKey: unknown;
 }
 
 // Static check across all CLIs, plus "refine with AI": a regular task that
 // edits the harness files, so the result goes through the usual diff review.
-export default function HarnessCheck({ projectId }: HarnessCheckProps) {
+export default function HarnessCheck({ projectId, refreshKey }: HarnessCheckProps) {
   const { t } = useI18n();
   const { confirm } = useDialog();
   const toast = useToast();
@@ -22,14 +24,24 @@ export default function HarnessCheck({ projectId }: HarnessCheckProps) {
   const [refining, setRefining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Function replacements: a path with "$&" or "$'" must not be read as a pattern.
   const describe = (issue: HarnessIssue) =>
-    t(`harness.check.${issue.code}`).replace('{detail}', issue.detail).replace('{count}', String(issue.count ?? ''));
+    t(`harness.check.${issue.code}`)
+      .replace('{detail}', () => issue.detail)
+      .replace('{count}', () => String(issue.count ?? ''));
 
   const runCheck = async (): Promise<HarnessIssue[]> => {
     const found = (await harnessApi.check(projectId)).issues;
     setIssues(found);
     return found;
   };
+
+  // Once results are on screen, keep them in step with saves, ports and syncs.
+  useEffect(() => {
+    if (issues !== null) runCheck().catch((err) => setError(err instanceof Error ? err.message : String(err)));
+    // Re-check on reloads only, not when the results themselves change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey]);
 
   const handleCheck = async () => {
     setChecking(true);
@@ -48,13 +60,18 @@ export default function HarnessCheck({ projectId }: HarnessCheckProps) {
     setRefining(true);
     setError(null);
     try {
-      const found = issues ?? (await runCheck());
+      const found = await runCheck();
       const findings = found.map((issue) => `- ${issue.file}: ${describe(issue)}`).join('\n') || t('harness.refine.noFindings');
       const todo = await createTodo(projectId, {
         title: t('harness.refine.title'),
-        description: t('harness.refine.prompt').replace('{findings}', findings),
+        description: t('harness.refine.prompt').replace('{findings}', () => findings),
       });
-      await startTodo(todo.id);
+      try {
+        await startTodo(todo.id);
+      } catch (err) {
+        // The task exists: say so instead of letting a retry create a second one.
+        throw new Error(t('harness.refine.startFailed').replace('{error}', () => (err instanceof Error ? err.message : String(err))));
+      }
       toast.success(t('harness.refine.started'));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -75,17 +92,17 @@ export default function HarnessCheck({ projectId }: HarnessCheckProps) {
             {checking ? t('harness.check.running') : t('harness.check.button')}
           </Button>
           <Button variant="primary" size="sm" onClick={handleRefine} disabled={refining}>
-            {t('harness.refine.button')}
+            {refining ? t('harness.refine.running') : t('harness.refine.button')}
           </Button>
         </div>
       </div>
 
       {error && <div className="p-3 rounded-lg bg-status-error/5 text-xs text-status-error">{error}</div>}
 
-      {issues && issues.length === 0 && <p className="text-xs text-warm-400">{t('harness.check.clean')}</p>}
+      {issues && issues.length === 0 && <p aria-live="polite" className="text-xs text-warm-400">{t('harness.check.clean')}</p>}
 
       {issues && issues.length > 0 && (
-        <ul className="space-y-1">
+        <ul aria-live="polite" className="space-y-1">
           {issues.map((issue, index) => (
             <li key={index} className="text-xs text-warm-600 break-words">
               <code className="text-[11px] text-warm-500 break-all">{issue.file}</code> — {describe(issue)}

@@ -101,11 +101,13 @@ export const harnessClientPlugin: ClientPluginManifest = {
       'harness.refine.confirm':
         'Create and start a task in which the project\'s default CLI cleans up the harness files? Review its changes before merging, like any task.',
       'harness.refine.title': 'Refine the agent harness',
+      'harness.refine.running': 'Starting…',
+      'harness.refine.startFailed': 'The refine task was created but could not start ({error}). Start it from the task list.',
       'harness.refine.started': 'Started the refine task. Follow it in the task list.',
       'harness.refine.noFindings': '(none)',
       'harness.refine.prompt': `Refine this project's AI agent harness.
 
-Files: CLAUDE.md, AGENTS.md, .claude/skills/*/SKILL.md, .agents/skills/*/SKILL.md, and the hooks in .claude/settings.json and .codex/hooks.json — only those tracked by git.
+Files: CLAUDE.md, AGENTS.md, .claude/skills/*/SKILL.md, .agents/skills/*/SKILL.md, and the hooks in .claude/settings.json, .codex/hooks.json and .agents/hooks.json — only those tracked by git.
 
 Do:
 - Merge rules that contradict or repeat each other into one
@@ -115,7 +117,7 @@ Do:
 
 Keep to:
 - Don't change what a rule means. If you're not sure it's wrong, leave it
-- Don't edit any other file
+- Don't edit any other file. If a finding below is about a file that isn't in this list or isn't in your working folder (e.g. an untracked CLAUDE.local.md), leave it and mention it in your final report
 - Summarize what you changed and why in the commit message
 
 Static check findings:
@@ -238,11 +240,13 @@ Static check findings:
       'harness.refine.confirm':
         '프로젝트 기본 CLI가 하네스 파일을 정리하는 작업을 만들어 바로 시작할까요? 결과는 다른 작업처럼 변경 내용을 검토한 뒤 병합합니다.',
       'harness.refine.title': '하네스 다듬기',
+      'harness.refine.running': '시작하는 중…',
+      'harness.refine.startFailed': '다듬기 작업은 만들었지만 시작하지 못했어요 ({error}). 작업 목록에서 시작하세요.',
       'harness.refine.started': '다듬기 작업을 시작했어요. 작업 목록에서 확인하세요.',
       'harness.refine.noFindings': '(없음)',
       'harness.refine.prompt': `이 프로젝트의 AI 에이전트 하네스를 다듬어 주세요.
 
-대상 파일: CLAUDE.md, AGENTS.md, .claude/skills/*/SKILL.md, .agents/skills/*/SKILL.md, 그리고 .claude/settings.json과 .codex/hooks.json의 hooks. 이 중 git으로 추적되는 파일만.
+대상 파일: CLAUDE.md, AGENTS.md, .claude/skills/*/SKILL.md, .agents/skills/*/SKILL.md, 그리고 .claude/settings.json·.codex/hooks.json·.agents/hooks.json의 hooks. 이 중 git으로 추적되는 파일만.
 
 할 일:
 - 서로 모순되거나 겹치는 규칙을 하나로 합치기
@@ -252,7 +256,7 @@ Static check findings:
 
 지킬 점:
 - 규칙의 뜻을 바꾸지 말 것. 틀렸는지 확실하지 않으면 그대로 둘 것
-- 위 파일 말고는 고치지 말 것
+- 위 파일 말고는 고치지 말 것. 아래 점검 결과 중 목록 밖 파일이나 작업 폴더에 없는 파일(예: git에 없는 CLAUDE.local.md)에 대한 것은 건드리지 말고 마지막 보고에 따로 적을 것
 - 바꾼 내용과 이유를 커밋 메시지에 요약할 것
 
 정적 점검 결과:

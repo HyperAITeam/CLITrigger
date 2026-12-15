@@ -56,8 +56,8 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
     setError(null);
     try {
       await harnessApi.updateMemory(projectId, cli, content);
-      const refreshed = await harnessApi.getSnapshot(projectId, cli);
-      onChange(refreshed);
+      // Codex and Antigravity share AGENTS.md: both tabs must see the save.
+      await onReload();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -109,8 +109,9 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
     setSavingSkill(true);
     setError(null);
     try {
-      const next = await harnessApi.toggleSkill(projectId, cli, name, enabled);
-      onChange(next);
+      // Codex and Antigravity share .agents/skills.
+      await harnessApi.toggleSkill(projectId, cli, name, enabled);
+      await onReload();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -135,8 +136,8 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
     setSavingSkill(true);
     setError(null);
     try {
-      const next = await harnessApi.updateSkill(projectId, cli, name, content);
-      onChange(next);
+      await harnessApi.updateSkill(projectId, cli, name, content);
+      await onReload();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -161,7 +162,10 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
         ].filter(Boolean);
         return `• ${t(`harness.cli.${result.cli}`)}: ${parts.join(' / ')}`;
       });
-      if (!(await confirm([t('harness.mcp.syncConfirm'), '', ...lines].join('\n')))) return;
+      // Rewriting config.toml drops its comments; say so before touching Codex.
+      const tomlNote = changes.some((result) => result.cli === 'codex') ? ['', t('harness.warning.tomlComments')] : [];
+      const message = [t('harness.mcp.syncConfirm'), '', ...lines, ...tomlNote].join('\n');
+      if (!(await confirm({ message, confirmLabel: t('harness.mcp.sync') }))) return;
       await harnessApi.syncMcp(projectId, cli, false);
       await onReload();
     } catch (err) {

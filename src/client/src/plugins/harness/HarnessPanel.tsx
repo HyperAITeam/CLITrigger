@@ -68,7 +68,7 @@ export default function HarnessPanel({ project }: PluginPanelProps) {
         <p>{t('harness.warning.worktreeIsolation.body')}</p>
       </div>
 
-      <HarnessCheck projectId={project.id} />
+      <HarnessCheck projectId={project.id} refreshKey={snapshots} />
 
       <div className="flex items-center gap-1 border-b border-warm-200">
         {CLI_IDS.map((cli) => (
@@ -99,6 +99,8 @@ export default function HarnessPanel({ project }: PluginPanelProps) {
 
       {snapshots && (
         <CliTab
+          // Remount per CLI: the port plan, error banner and busy flags belong to one tab.
+          key={active}
           projectId={project.id}
           cli={active}
           snapshot={snapshots[active]}

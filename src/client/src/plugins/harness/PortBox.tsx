@@ -12,7 +12,8 @@ interface PortBoxProps {
   // the box also tells when the source moved on since the last port.
   snapshot: HarnessSnapshot;
   onPorted: () => Promise<void>;
-  onError: (message: string) => void;
+  // null clears the tab's error banner.
+  onError: (message: string | null) => void;
 }
 
 function describePlan(plan: PortPlan, t: (key: string) => string): string[] {
@@ -41,14 +42,14 @@ export default function PortBox({ projectId, cli, snapshot, onPorted, onError }:
 
   useEffect(() => {
     let cancelled = false;
+    // Never show (or act on) the plan for the files as they were before.
+    setPlan(null);
     harnessApi.port(projectId, from, cli, true).then(
       (next) => { if (!cancelled) setPlan(next); },
       (err) => { if (!cancelled) onError(err instanceof Error ? err.message : String(err)); },
     );
     return () => { cancelled = true; };
-    // onError is a fresh closure each render; re-planning on it would loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, from, cli, snapshot]);
+  }, [projectId, from, cli, snapshot, onError]);
 
   const lines = plan ? describePlan(plan, t) : [];
 
@@ -57,6 +58,7 @@ export default function PortBox({ projectId, cli, snapshot, onPorted, onError }:
     const message = [t(reverse ? 'harness.port.confirmReverse' : 'harness.port.confirm'), '', ...lines.map((line) => `• ${line}`)].join('\n');
     if (!(await confirm({ message, confirmLabel: t('harness.port.apply') }))) return;
     setPorting(true);
+    onError(null);
     try {
       await harnessApi.port(projectId, from, cli, false);
       await onPorted();
@@ -72,7 +74,7 @@ export default function PortBox({ projectId, cli, snapshot, onPorted, onError }:
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 text-xs text-warm-500">
           <p>{t(reverse ? 'harness.port.noteReverse' : 'harness.port.note')}</p>
-          <p className={`mt-1 font-medium ${plan?.changed ? 'text-status-warning' : 'text-warm-400'}`}>
+          <p aria-live="polite" className={`mt-1 font-medium ${plan?.changed ? 'text-status-warning' : 'text-warm-400'}`}>
             {!plan ? t('harness.port.checking') : plan.changed ? t('harness.port.pending') : t('harness.port.upToDate')}
           </p>
         </div>
