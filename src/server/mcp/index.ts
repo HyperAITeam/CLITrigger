@@ -981,6 +981,46 @@ function buildServer(baseUrl: string): McpServer {
       })),
   );
 
+  const cliId = z.enum(['claude', 'codex', 'antigravity']);
+
+  server.registerTool(
+    'get_harness',
+    {
+      description: '프로젝트의 CLI별 하네스를 읽습니다: 설정, 지침 파일(CLAUDE.md·AGENTS.md) 내용, 훅, 스킬, 플러그인, MCP 서버. cli를 주면 그 CLI만 반환합니다.',
+      inputSchema: z.object({ project_id: z.string(), cli: cliId.optional() }),
+    },
+    ({ project_id, cli }) => run(() => callApi(baseUrl, token, 'GET', `/api/harness/${project_id}${cli ? `/${cli}` : ''}`)),
+  );
+
+  server.registerTool(
+    'check_harness',
+    {
+      description: '하네스를 정적으로 점검합니다: 너무 긴 지침 파일, 지침이 가리키는 없는 경로, description 없는 스킬, 훅이 부르는 없는 스크립트, 전역 지침이나 @AGENTS.md와 겹치는 줄. 고치는 건 직접 하거나 create_todo로 맡기세요.',
+      inputSchema: z.object({ project_id: z.string() }),
+    },
+    ({ project_id }) => run(() => callApi(baseUrl, token, 'GET', `/api/harness/${project_id}/check`)),
+  );
+
+  server.registerTool(
+    'port_harness',
+    {
+      description: '하네스를 CLI 사이로 옮깁니다. from과 to 중 하나는 claude입니다. Claude → Codex/Antigravity: CLAUDE.md를 AGENTS.md의 마커 블록으로(이미 @AGENTS.md를 불러오면 건너뜀), 켜진 스킬을 .agents/skills로, 훅은 Codex로만 공통 이벤트를 옮깁니다. 반대 방향: CLAUDE.md에 @AGENTS.md 불러오기를 넣고 스킬과 Codex 훅을 가져옵니다. 먼저 dry_run=true로 바뀔 내용을 확인하세요.',
+      inputSchema: z.object({ project_id: z.string(), from: cliId, to: cliId, dry_run: z.boolean().optional() }),
+    },
+    ({ project_id, from, to, dry_run }) =>
+      run(() => callApi(baseUrl, token, 'POST', `/api/harness/${project_id}/port`, { from, to, dryRun: dry_run === true })),
+  );
+
+  server.registerTool(
+    'sync_harness_mcp',
+    {
+      description: 'from CLI의 MCP 서버를 다른 CLI 설정에도 추가하거나 갱신합니다(지우지는 않음). to를 비우면 나머지 CLI 전부입니다. dry_run=true면 바뀔 목록만 반환합니다.',
+      inputSchema: z.object({ project_id: z.string(), from: cliId, to: z.array(cliId).optional(), dry_run: z.boolean().optional() }),
+    },
+    ({ project_id, from, to, dry_run }) =>
+      run(() => callApi(baseUrl, token, 'POST', `/api/harness/${project_id}/mcp-sync`, { from, to, dryRun: dry_run === true })),
+  );
+
   registerExtensionTools(server);
 
   return server;

@@ -107,6 +107,7 @@ describe('MCP endpoint', () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([
+      'check_harness',
       'continue_todo',
       'convert_planner_to_todo',
       'create_discussion',
@@ -122,6 +123,7 @@ describe('MCP endpoint', () => {
       'extract_discussion_actions',
       'get_analytics',
       'get_discussion',
+      'get_harness',
       'get_project_status',
       'get_review_queue',
       'get_schedule_runs',
@@ -139,6 +141,7 @@ describe('MCP endpoint', () => {
       'list_vault_files',
       'list_vault_tags',
       'move_vault_file',
+      'port_harness',
       'read_session_output',
       'read_session_reply',
       'read_vault_file',
@@ -155,6 +158,7 @@ describe('MCP endpoint', () => {
       'start_todo',
       'stop_session',
       'stop_todo',
+      'sync_harness_mcp',
       'trigger_schedule',
       'update_planner_item',
       'update_project_settings',
@@ -187,7 +191,7 @@ describe('MCP endpoint', () => {
 
   it('lists the catalog for the settings UI in-process', async () => {
     const catalog = await listMcpCatalog();
-    expect(catalog.tools).toHaveLength(53);
+    expect(catalog.tools).toHaveLength(57);
     expect(catalog.tools.find((tool) => tool.name === 'list_projects')?.description).toBeTruthy();
     const handoff = catalog.prompts.find((prompt) => prompt.name === 'handoff');
     expect(handoff?.title).toBe('새 세션으로 넘기기');
