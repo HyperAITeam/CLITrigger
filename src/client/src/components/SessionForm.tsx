@@ -38,9 +38,11 @@ interface SessionFormProps {
   isGitRepo?: boolean;
   /** Default for `useWorktree` in create mode; ignored when `initial` is set. */
   projectUseWorktree?: boolean;
+  /** Root class. Editing in place drops the card shell: the session's own card wraps the form. */
+  className?: string;
 }
 
-export default function SessionForm({ projectId, initial, onSave, onCancel, projectCliTool, isGitRepo, projectUseWorktree }: SessionFormProps) {
+export default function SessionForm({ projectId, initial, onSave, onCancel, projectCliTool, isGitRepo, projectUseWorktree, className = 'card p-4 space-y-3' }: SessionFormProps) {
   const { t } = useI18n();
   const isEdit = !!initial;
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -152,7 +154,7 @@ export default function SessionForm({ projectId, initial, onSave, onCancel, proj
   return (
     <form
       onSubmit={handleSubmit}
-      className="card p-4 space-y-3"
+      className={className}
     >
       <input
         ref={titleRef}

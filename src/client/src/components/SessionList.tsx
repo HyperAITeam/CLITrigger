@@ -361,26 +361,6 @@ export default function SessionList({
         />
       )}
 
-      {editingInitial && editingId && (
-        <div className="space-y-2">
-          <SessionForm
-            key={editingId}
-            projectId={projectId}
-            initial={editingInitial}
-            onSave={handleUpdate}
-            onCancel={cancelForm}
-            projectCliTool={projectCliTool}
-            isGitRepo={isGitRepo}
-          />
-          {(saving || editError) && (
-            <div className="text-xs px-1">
-              {saving && <span className="text-warm-500">{t('session.saving') || 'saving…'}</span>}
-              {editError && <span className="text-status-error">{editError}</span>}
-            </div>
-          )}
-        </div>
-      )}
-
       {sessions.length === 0 && !showForm ? (
         <div className="card">
           <EmptyState icon={TerminalSquare} title={t('session.empty')} description={t('session.emptyHint')} />
@@ -409,16 +389,42 @@ export default function SessionList({
             // would move the rects mid-drag), and not clipped by overflow-hidden.
             const dropAbove = dropGapIndex === blockIndex && (position === 'single' || position === 'first');
             const dropBelow = dropGapIndex === blocks.length && blockIndex === blocks.length - 1 && (position === 'single' || position === 'last');
+            const cardClass = `card overflow-hidden ${joinClass} ${drag?.sourceIndex === blockIndex ? 'opacity-50' : ''}`;
+            const cardStyle = {
+              marginLeft: depth * 24 || undefined,
+              boxShadow: dropAbove ? '0 -3px 0 0 var(--color-accent)' : dropBelow ? '0 3px 0 0 var(--color-accent)' : undefined,
+            };
+
+            // Edited in place, like todos and schedules: the card's body becomes
+            // the form, so a joined block keeps its shape and nothing needs marking.
+            if (isEditing && editingInitial) {
+              return (
+                <div key={session.id} data-block-index={blockIndex} className={cardClass} style={cardStyle}>
+                  <SessionForm
+                    className="p-4 space-y-3"
+                    projectId={projectId}
+                    initial={editingInitial}
+                    onSave={handleUpdate}
+                    onCancel={cancelForm}
+                    projectCliTool={projectCliTool}
+                    isGitRepo={isGitRepo}
+                  />
+                  {(saving || editError) && (
+                    <div className="px-4 pb-3 text-xs">
+                      {saving && <span className="text-warm-500">{t('session.saving') || 'saving…'}</span>}
+                      {editError && <span className="text-status-error">{editError}</span>}
+                    </div>
+                  )}
+                </div>
+              );
+            }
 
             return (
               <div
                 key={session.id}
                 data-block-index={blockIndex}
-                className={`card overflow-hidden ${joinClass} ${isEditing ? 'border-l-4 border-accent bg-warm-100/30' : ''} ${drag?.sourceIndex === blockIndex ? 'opacity-50' : ''}`}
-                style={{
-                  marginLeft: depth * 24 || undefined,
-                  boxShadow: dropAbove ? '0 -3px 0 0 var(--color-accent)' : dropBelow ? '0 3px 0 0 var(--color-accent)' : undefined,
-                }}
+                className={cardClass}
+                style={cardStyle}
                 onContextMenu={(e) => {
                   if (isNativeContextMenuTarget(e)) return;
                   e.preventDefault();
