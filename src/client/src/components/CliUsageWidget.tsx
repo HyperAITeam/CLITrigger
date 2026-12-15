@@ -67,7 +67,12 @@ export default function CliUsageWidget() {
   if (!rows.length) return null;
 
   return (
-    <div className="hidden md:flex items-center gap-2 fixed bottom-2 right-3 z-10 pl-3 pr-1.5 py-2 rounded-lg border border-theme-border bg-theme-card shadow-card text-xs text-theme-text">
+    // Anchored to the content area, not the viewport: a terminal docked right or
+    // bottom (--dock-inset-*, see SessionWindowsHost) would otherwise cover it.
+    <div
+      className="hidden md:flex items-center gap-2 fixed z-10 pl-3 pr-1.5 py-2 rounded-lg border border-theme-border bg-theme-card shadow-card text-xs text-theme-text"
+      style={{ right: 'calc(var(--dock-inset-right, 0px) + 0.75rem)', bottom: 'calc(var(--dock-inset-bottom, 0px) + 0.5rem)' }}
+    >
       {/* Grid, not per-row flex: the reset texts vary in width and the columns must still line up. */}
       <div className="grid grid-cols-[auto_auto_auto] items-center gap-x-3 gap-y-1">
         {rows.map(({ name, cli }) => (
