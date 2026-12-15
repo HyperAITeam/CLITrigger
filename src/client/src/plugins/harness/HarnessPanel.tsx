@@ -4,6 +4,7 @@ import * as harnessApi from '../../api/harness';
 import type { HarnessSnapshotMap } from '../../api/harness';
 import type { PluginPanelProps } from '../types';
 import CliTab from './CliTab';
+import HarnessCheck from './HarnessCheck';
 import type { CliId, HarnessSnapshot } from './types';
 
 const CLI_IDS: CliId[] = ['claude', 'antigravity', 'codex'];
@@ -66,6 +67,8 @@ export default function HarnessPanel({ project }: PluginPanelProps) {
         <p className="font-semibold mb-1">{t('harness.warning.worktreeIsolation.title')}</p>
         <p>{t('harness.warning.worktreeIsolation.body')}</p>
       </div>
+
+      <HarnessCheck projectId={project.id} />
 
       <div className="flex items-center gap-1 border-b border-warm-200">
         {CLI_IDS.map((cli) => (

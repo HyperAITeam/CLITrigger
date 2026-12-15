@@ -1,5 +1,5 @@
 import { get, post, put, del } from './client';
-import type { CliId, HarnessSettings, HarnessSnapshot, McpServer, McpSyncResult, PortPlan } from '../plugins/harness/types';
+import type { CliId, HarnessIssue, HarnessSettings, HarnessSnapshot, McpServer, McpSyncResult, PortPlan } from '../plugins/harness/types';
 
 export type HarnessSnapshotMap = Record<CliId, HarnessSnapshot>;
 
@@ -89,6 +89,11 @@ export function updateSkill(
 // (one side is claude). dryRun only returns the plan.
 export function port(projectId: string, from: CliId, to: CliId, dryRun: boolean): Promise<PortPlan> {
   return post(`/api/harness/${projectId}/port`, { from, to, dryRun });
+}
+
+// Static lint across all three CLIs' harness files.
+export function check(projectId: string): Promise<{ issues: HarnessIssue[] }> {
+  return get(`/api/harness/${projectId}/check`);
 }
 
 // Add/update from's MCP servers in every other CLI (never removes).

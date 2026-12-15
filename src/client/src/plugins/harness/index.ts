@@ -82,6 +82,40 @@ export const harnessClientPlugin: ClientPluginManifest = {
       'harness.port.skip.claudeEnv': 'uses a Claude-only variable',
       'harness.port.skip.unsupported': 'Antigravity hooks are not converted',
       'harness.port.previewFiles': 'Preview instruction files after import',
+      'harness.check.title': 'Harness check',
+      'harness.check.desc':
+        'Finds instruction files that are too long, paths and hook scripts that don\'t exist, skills without a description, and lines repeated from global instructions.',
+      'harness.check.button': 'Check',
+      'harness.check.running': 'Checking…',
+      'harness.check.clean': 'No problems found.',
+      'harness.check.memoryTooLarge': 'too long ({detail})',
+      'harness.check.missingPath': 'mentions a path that doesn\'t exist: {detail}',
+      'harness.check.skillNoDescription': 'skill "{detail}" has no description (the CLI uses it to decide when to load the skill)',
+      'harness.check.hookScriptMissing': 'hook runs a script that doesn\'t exist: {detail}',
+      'harness.check.duplicateLines': '{count} lines repeated in {detail}',
+      'harness.refine.button': 'Refine with AI',
+      'harness.refine.confirm':
+        'Create and start a task in which the project\'s default CLI cleans up the harness files? Review its changes before merging, like any task.',
+      'harness.refine.title': 'Refine the agent harness',
+      'harness.refine.started': 'Started the refine task. Follow it in the task list.',
+      'harness.refine.noFindings': '(none)',
+      'harness.refine.prompt': `Refine this project's AI agent harness.
+
+Files: CLAUDE.md, AGENTS.md, .claude/skills/*/SKILL.md, .agents/skills/*/SKILL.md, and the hooks in .claude/settings.json and .codex/hooks.json — only those tracked by git.
+
+Do:
+- Merge rules that contradict or repeat each other into one
+- Fix or remove rules that no longer match the code (files, paths or commands that don't exist)
+- Remove explanations the code already makes obvious; shorten long ones
+- Give every skill without a clear description a one-line description of when to use it
+
+Keep to:
+- Don't change what a rule means. If you're not sure it's wrong, leave it
+- Don't edit any other file
+- Summarize what you changed and why in the commit message
+
+Static check findings:
+{findings}`,
       'harness.mcp.sync': 'Copy to other CLIs',
       'harness.mcp.syncNone': 'The other CLIs already have these servers.',
       'harness.mcp.syncConfirm': 'Add or update these MCP servers in the other CLIs? Nothing is removed.',
@@ -182,6 +216,39 @@ export const harnessClientPlugin: ClientPluginManifest = {
       'harness.port.skip.claudeEnv': 'Claude 전용 환경 변수 사용',
       'harness.port.skip.unsupported': 'Antigravity 훅은 변환하지 않음',
       'harness.port.previewFiles': '가져온 뒤 지침 파일 미리보기',
+      'harness.check.title': '하네스 점검',
+      'harness.check.desc': '너무 긴 지침 파일, 없는 경로와 훅 스크립트, description 없는 스킬, 전역 지침과 겹치는 줄을 찾습니다.',
+      'harness.check.button': '점검',
+      'harness.check.running': '점검 중…',
+      'harness.check.clean': '문제를 찾지 못했어요.',
+      'harness.check.memoryTooLarge': '너무 김 ({detail})',
+      'harness.check.missingPath': '가리키는 경로가 없음: {detail}',
+      'harness.check.skillNoDescription': '스킬 "{detail}"에 description이 없음 (CLI가 이걸 보고 스킬을 언제 쓸지 정함)',
+      'harness.check.hookScriptMissing': '훅이 부르는 스크립트가 없음: {detail}',
+      'harness.check.duplicateLines': '겹치는 줄 {count}개: {detail}',
+      'harness.refine.button': 'AI로 다듬기',
+      'harness.refine.confirm':
+        '프로젝트 기본 CLI가 하네스 파일을 정리하는 작업을 만들어 바로 시작할까요? 결과는 다른 작업처럼 변경 내용을 검토한 뒤 병합합니다.',
+      'harness.refine.title': '하네스 다듬기',
+      'harness.refine.started': '다듬기 작업을 시작했어요. 작업 목록에서 확인하세요.',
+      'harness.refine.noFindings': '(없음)',
+      'harness.refine.prompt': `이 프로젝트의 AI 에이전트 하네스를 다듬어 주세요.
+
+대상 파일: CLAUDE.md, AGENTS.md, .claude/skills/*/SKILL.md, .agents/skills/*/SKILL.md, 그리고 .claude/settings.json과 .codex/hooks.json의 hooks. 이 중 git으로 추적되는 파일만.
+
+할 일:
+- 서로 모순되거나 겹치는 규칙을 하나로 합치기
+- 지금 코드와 맞지 않는 규칙(없는 파일·경로·명령)을 고치거나 지우기
+- 코드만 봐도 알 수 있는 설명은 지우고, 긴 설명은 짧게 줄이기
+- description이 없거나 모호한 스킬에는 언제 쓰는지 한 줄로 적기
+
+지킬 점:
+- 규칙의 뜻을 바꾸지 말 것. 틀렸는지 확실하지 않으면 그대로 둘 것
+- 위 파일 말고는 고치지 말 것
+- 바꾼 내용과 이유를 커밋 메시지에 요약할 것
+
+정적 점검 결과:
+{findings}`,
       'harness.mcp.sync': '다른 CLI에도 맞추기',
       'harness.mcp.syncNone': '다른 CLI에 이미 모두 있어요.',
       'harness.mcp.syncConfirm': '다른 CLI에 이 MCP 서버들을 추가하거나 갱신할까요? 지우는 건 없어요.',

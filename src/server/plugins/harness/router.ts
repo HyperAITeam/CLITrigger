@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { getProjectById } from '../../db/queries.js';
 import type { PluginHelpers } from '../types.js';
 import { adapters, CLI_IDS } from './adapters/index.js';
+import { checkHarness } from './check.js';
 import { HarnessPathError } from './io.js';
 import { portHarness, syncMcpServers } from './port.js';
 import type { CliId, HarnessSettings, McpServer } from './types.js';
@@ -53,6 +54,19 @@ export function createRouter(_helpers: PluginHelpers): Router {
   });
 
   // Registered before /:projectId/:cli, which would otherwise take these names as a CLI.
+  router.get('/:projectId/check', async (req: Request<{ projectId: string }>, res: Response) => {
+    const projectPath = resolveProjectPath(req.params.projectId);
+    if (!projectPath) {
+      res.status(404).json({ error: 'Project not found' });
+      return;
+    }
+    try {
+      res.json({ issues: await checkHarness(projectPath) });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
   // POST /:projectId/port — Body: { from, to, dryRun? }. One side must be claude.
   // Returns the plan (what changes); dryRun leaves the files alone.
   router.post('/:projectId/port', async (req: Request<{ projectId: string }>, res: Response) => {

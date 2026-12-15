@@ -80,6 +80,14 @@ export interface PortPlan {
   skippedHooks: { event: string; reason: 'noEquivalent' | 'claudeEnv' | 'unsupported' }[];
 }
 
+// Mirrors src/server/plugins/harness/check.ts.
+export interface HarnessIssue {
+  code: 'memoryTooLarge' | 'missingPath' | 'skillNoDescription' | 'hookScriptMissing' | 'duplicateLines';
+  file: string;
+  detail: string;
+  count?: number;
+}
+
 export interface McpSyncResult {
   cli: CliId;
   added: string[];

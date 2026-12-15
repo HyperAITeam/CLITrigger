@@ -1,0 +1,98 @@
+import { useState } from 'react';
+import { useI18n } from '../../i18n';
+import { useDialog } from '../../hooks/useDialog';
+import { useToast } from '../../hooks/useToast';
+import * as harnessApi from '../../api/harness';
+import { createTodo, startTodo } from '../../api/todos';
+import Button from '../../components/Button';
+import type { HarnessIssue } from './types';
+
+interface HarnessCheckProps {
+  projectId: string;
+}
+
+// Static check across all CLIs, plus "refine with AI": a regular task that
+// edits the harness files, so the result goes through the usual diff review.
+export default function HarnessCheck({ projectId }: HarnessCheckProps) {
+  const { t } = useI18n();
+  const { confirm } = useDialog();
+  const toast = useToast();
+  const [issues, setIssues] = useState<HarnessIssue[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [refining, setRefining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const describe = (issue: HarnessIssue) =>
+    t(`harness.check.${issue.code}`).replace('{detail}', issue.detail).replace('{count}', String(issue.count ?? ''));
+
+  const runCheck = async (): Promise<HarnessIssue[]> => {
+    const found = (await harnessApi.check(projectId)).issues;
+    setIssues(found);
+    return found;
+  };
+
+  const handleCheck = async () => {
+    setChecking(true);
+    setError(null);
+    try {
+      await runCheck();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleRefine = async () => {
+    if (!(await confirm({ message: t('harness.refine.confirm'), confirmLabel: t('harness.refine.button') }))) return;
+    setRefining(true);
+    setError(null);
+    try {
+      const found = issues ?? (await runCheck());
+      const findings = found.map((issue) => `- ${issue.file}: ${describe(issue)}`).join('\n') || t('harness.refine.noFindings');
+      const todo = await createTodo(projectId, {
+        title: t('harness.refine.title'),
+        description: t('harness.refine.prompt').replace('{findings}', findings),
+      });
+      await startTodo(todo.id);
+      toast.success(t('harness.refine.started'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRefining(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 p-4 border border-warm-200 rounded-xl">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h4 className="text-sm font-semibold text-warm-700">{t('harness.check.title')}</h4>
+          <p className="text-xs text-warm-500">{t('harness.check.desc')}</p>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <Button variant="secondary" size="sm" onClick={handleCheck} disabled={checking}>
+            {checking ? t('harness.check.running') : t('harness.check.button')}
+          </Button>
+          <Button variant="primary" size="sm" onClick={handleRefine} disabled={refining}>
+            {t('harness.refine.button')}
+          </Button>
+        </div>
+      </div>
+
+      {error && <div className="p-3 rounded-lg bg-status-error/5 text-xs text-status-error">{error}</div>}
+
+      {issues && issues.length === 0 && <p className="text-xs text-warm-400">{t('harness.check.clean')}</p>}
+
+      {issues && issues.length > 0 && (
+        <ul className="space-y-1">
+          {issues.map((issue, index) => (
+            <li key={index} className="text-xs text-warm-600 break-words">
+              <code className="text-[11px] text-warm-500 break-all">{issue.file}</code> — {describe(issue)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
