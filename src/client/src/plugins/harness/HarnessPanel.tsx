@@ -56,6 +56,10 @@ export default function HarnessPanel({ project }: PluginPanelProps) {
     setSnapshots((prev) => (prev ? { ...prev, [cli]: next } : prev));
   };
 
+  const reload = async () => {
+    setSnapshots(await harnessApi.getAllSnapshots(project.id));
+  };
+
   return (
     <div className="space-y-4">
       <div className="p-3 border border-status-warning/30 rounded-lg bg-status-warning/5 text-xs text-warm-600">
@@ -96,6 +100,7 @@ export default function HarnessPanel({ project }: PluginPanelProps) {
           cli={active}
           snapshot={snapshots[active]}
           onChange={(next) => handleSnapshotChange(active, next)}
+          onReload={reload}
         />
       )}
     </div>

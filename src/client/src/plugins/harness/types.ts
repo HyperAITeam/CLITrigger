@@ -67,3 +67,21 @@ export interface HarnessSnapshot {
   skills?: HarnessSkill[];
   plugins?: HarnessPlugin[];
 }
+
+// Mirrors src/server/plugins/harness/port.ts.
+export interface PortPlan {
+  from: CliId;
+  to: CliId;
+  changed: boolean;
+  memory: 'ported' | 'imported' | 'merged' | 'sharedSource' | 'empty' | 'same';
+  files: { path: string; content: string }[];
+  skills: { name: string; action: 'add' | 'update' | 'same' }[];
+  hooks: { event: string; count: number }[];
+  skippedHooks: { event: string; reason: 'noEquivalent' | 'claudeEnv' | 'unsupported' }[];
+}
+
+export interface McpSyncResult {
+  cli: CliId;
+  added: string[];
+  updated: string[];
+}

@@ -1,20 +1,10 @@
 import { Router, type Request, type Response } from 'express';
 import { getProjectById } from '../../db/queries.js';
 import type { PluginHelpers } from '../types.js';
-import { claudeHarnessAdapter } from './adapters/claude.js';
-import { antigravityHarnessAdapter } from './adapters/antigravity.js';
-import { codexHarnessAdapter } from './adapters/codex.js';
+import { adapters, CLI_IDS } from './adapters/index.js';
 import { HarnessPathError } from './io.js';
-import { buildPortedBlock, mergePortedMemory } from './port.js';
-import type { CliId, HarnessAdapter, HarnessSettings, McpServer } from './types.js';
-
-const adapters: Record<CliId, HarnessAdapter> = {
-  claude: claudeHarnessAdapter,
-  antigravity: antigravityHarnessAdapter,
-  codex: codexHarnessAdapter,
-};
-
-const CLI_IDS: CliId[] = ['claude', 'antigravity', 'codex'];
+import { portHarness, syncMcpServers } from './port.js';
+import type { CliId, HarnessSettings, McpServer } from './types.js';
 
 function resolveProjectPath(projectId: string): string | null {
   const project = getProjectById(projectId);
@@ -57,6 +47,52 @@ export function createRouter(_helpers: PluginHelpers): Router {
         CLI_IDS.map(async (cli) => [cli, await adapters[cli].read(projectPath)] as const),
       );
       res.json(Object.fromEntries(entries));
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  // Registered before /:projectId/:cli, which would otherwise take these names as a CLI.
+  // POST /:projectId/port — Body: { from, to, dryRun? }. One side must be claude.
+  // Returns the plan (what changes); dryRun leaves the files alone.
+  router.post('/:projectId/port', async (req: Request<{ projectId: string }>, res: Response) => {
+    const projectPath = resolveProjectPath(req.params.projectId);
+    if (!projectPath) {
+      res.status(404).json({ error: 'Project not found' });
+      return;
+    }
+    const { from, to, dryRun } = (req.body ?? {}) as { from?: unknown; to?: unknown; dryRun?: unknown };
+    if (typeof from !== 'string' || typeof to !== 'string' || !isCliId(from) || !isCliId(to) || from === to || (from !== 'claude' && to !== 'claude')) {
+      res.status(400).json({ error: '"from" and "to" must be two different CLIs, one of them claude' });
+      return;
+    }
+    try {
+      res.json(await portHarness(projectPath, from, to, dryRun === true));
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  // POST /:projectId/mcp-sync — Body: { from, to?: CliId[], dryRun? }. Adds or
+  // updates from's MCP servers in each target (default: every other CLI).
+  router.post('/:projectId/mcp-sync', async (req: Request<{ projectId: string }>, res: Response) => {
+    const projectPath = resolveProjectPath(req.params.projectId);
+    if (!projectPath) {
+      res.status(404).json({ error: 'Project not found' });
+      return;
+    }
+    const { from, to, dryRun } = (req.body ?? {}) as { from?: unknown; to?: unknown; dryRun?: unknown };
+    if (typeof from !== 'string' || !isCliId(from)) {
+      res.status(400).json({ error: '"from" must be a CLI id' });
+      return;
+    }
+    const targets = to === undefined ? CLI_IDS.filter((cli) => cli !== from) : to;
+    if (!Array.isArray(targets) || !targets.every((cli) => typeof cli === 'string' && isCliId(cli) && cli !== from)) {
+      res.status(400).json({ error: '"to" must be a list of other CLI ids' });
+      return;
+    }
+    try {
+      res.json({ results: await syncMcpServers(projectPath, from, targets as CliId[], dryRun === true) });
     } catch (err) {
       handleError(res, err);
     }
@@ -334,37 +370,6 @@ export function createRouter(_helpers: PluginHelpers): Router {
     try {
       await adapter.writeSkill(projectPath, req.params.name, body.content);
       const snapshot = await adapter.read(projectPath);
-      res.json(snapshot);
-    } catch (err) {
-      handleError(res, err);
-    }
-  });
-
-  // POST /:projectId/:cli/port-from-claude — inline CLAUDE.md + skills into
-  // the target CLI's AGENTS.md as a marker-delimited block (idempotent on
-  // re-port). Hooks are not ported.
-  router.post('/:projectId/:cli/port-from-claude', async (req: Request<{ projectId: string; cli: string }>, res: Response) => {
-    const projectPath = resolveProjectPath(req.params.projectId);
-    if (!projectPath) {
-      res.status(404).json({ error: 'Project not found' });
-      return;
-    }
-    if (!isCliId(req.params.cli) || req.params.cli === 'claude') {
-      res.status(400).json({ error: 'Target cli must be antigravity or codex' });
-      return;
-    }
-    try {
-      const source = await adapters.claude.read(projectPath);
-      const skills = (source.skills ?? []).filter((skill) => skill.enabled);
-      if (!source.memory.trim() && skills.length === 0) {
-        res.status(400).json({ error: 'Nothing to port: no CLAUDE.md content or skills found' });
-        return;
-      }
-      const target = adapters[req.params.cli];
-      const existing = (await target.read(projectPath)).memory;
-      const block = buildPortedBlock(source.memory, skills);
-      await target.writeMemory(projectPath, mergePortedMemory(existing, block));
-      const snapshot = await target.read(projectPath);
       res.json(snapshot);
     } catch (err) {
       handleError(res, err);

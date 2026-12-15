@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useDialog } from '../../hooks/useDialog';
+import { useToast } from '../../hooks/useToast';
 import * as harnessApi from '../../api/harness';
-import Button from '../../components/Button';
+import PortBox from './PortBox';
 import SettingsForm from './SettingsForm';
 import MemoryEditor from './MemoryEditor';
 import HooksPanel from './HooksPanel';
@@ -17,11 +18,14 @@ interface CliTabProps {
   cli: CliId;
   snapshot: HarnessSnapshot;
   onChange: (next: HarnessSnapshot) => void;
+  // Port and MCP sync write other CLIs' files too.
+  onReload: () => Promise<void>;
 }
 
-export default function CliTab({ projectId, cli, snapshot, onChange }: CliTabProps) {
+export default function CliTab({ projectId, cli, snapshot, onChange, onReload }: CliTabProps) {
   const { t } = useI18n();
   const { confirm } = useDialog();
+  const toast = useToast();
   const [savingSettings, setSavingSettings] = useState(false);
   const [savingMemory, setSavingMemory] = useState(false);
   const [savingLocalMemory, setSavingLocalMemory] = useState(false);
@@ -32,7 +36,6 @@ export default function CliTab({ projectId, cli, snapshot, onChange }: CliTabPro
   // Show the CLAUDE.local.md editor even before the file exists (saving
   // creates it). Reset implicitly on remount per project/cli.
   const [creatingLocal, setCreatingLocal] = useState(false);
-  const [porting, setPorting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSaveSettings = async (patch: HarnessSettings) => {
@@ -141,17 +144,30 @@ export default function CliTab({ projectId, cli, snapshot, onChange }: CliTabPro
     }
   };
 
-  const handlePortFromClaude = async () => {
-    if (!(await confirm(t('harness.port.confirm')))) return;
-    setPorting(true);
+  const handleSyncMcp = async () => {
+    setSavingMcp(true);
     setError(null);
     try {
-      const next = await harnessApi.portFromClaude(projectId, cli);
-      onChange(next);
+      const { results } = await harnessApi.syncMcp(projectId, cli, true);
+      const changes = results.filter((result) => result.added.length > 0 || result.updated.length > 0);
+      if (changes.length === 0) {
+        toast.info(t('harness.mcp.syncNone'));
+        return;
+      }
+      const lines = changes.map((result) => {
+        const parts = [
+          result.added.length > 0 ? `${t('harness.mcp.syncAdd')} ${result.added.join(', ')}` : '',
+          result.updated.length > 0 ? `${t('harness.mcp.syncUpdate')} ${result.updated.join(', ')}` : '',
+        ].filter(Boolean);
+        return `• ${t(`harness.cli.${result.cli}`)}: ${parts.join(' / ')}`;
+      });
+      if (!(await confirm([t('harness.mcp.syncConfirm'), '', ...lines].join('\n')))) return;
+      await harnessApi.syncMcp(projectId, cli, false);
+      await onReload();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setPorting(false);
+      setSavingMcp(false);
     }
   };
 
@@ -206,20 +222,7 @@ export default function CliTab({ projectId, cli, snapshot, onChange }: CliTabPro
         </div>
       )}
 
-      {cli !== 'claude' && (
-        <div className="flex items-center justify-between gap-3 p-3 border border-warm-200 rounded-lg bg-warm-50">
-          <p className="text-xs text-warm-500">{t('harness.port.note')}</p>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handlePortFromClaude}
-            disabled={porting}
-            className="shrink-0"
-          >
-            {porting ? t('harness.port.running') : t('harness.port.button')}
-          </Button>
-        </div>
-      )}
+      <PortBox projectId={projectId} cli={cli} snapshot={snapshot} onPorted={onReload} onError={setError} />
 
       <SettingsForm cli={cli} settings={snapshot.settings} saving={savingSettings} onSave={handleSaveSettings} />
       <MemoryEditor filePath={snapshot.filePaths.memory} content={snapshot.memory} saving={savingMemory} onSave={handleSaveMemory} />
@@ -269,7 +272,13 @@ export default function CliTab({ projectId, cli, snapshot, onChange }: CliTabPro
         onToggle={handleTogglePlugin}
       />
 
-      <McpServerList servers={snapshot.mcp} saving={savingMcp} onUpsert={handleUpsertMcp} onRemove={handleRemoveMcp} />
+      <McpServerList
+        servers={snapshot.mcp}
+        saving={savingMcp}
+        onUpsert={handleUpsertMcp}
+        onRemove={handleRemoveMcp}
+        onSync={handleSyncMcp}
+      />
     </div>
   );
 }

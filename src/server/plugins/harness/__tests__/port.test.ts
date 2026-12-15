@@ -1,33 +1,42 @@
-import { describe, it, expect } from 'vitest';
-import { buildPortedBlock, mergePortedMemory, PORT_BLOCK_START, PORT_BLOCK_END } from '../port.js';
-import type { HarnessSkill } from '../types.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { promises as fs } from 'fs';
+import path from 'path';
+import os from 'os';
+import {
+  buildPortedBlock,
+  mergePortedMemory,
+  portHarness,
+  syncMcpServers,
+  PORT_BLOCK_START,
+  PORT_BLOCK_END,
+} from '../port.js';
 
-function skill(name: string, content: string, description?: string): HarnessSkill {
-  return { name, description, path: `.claude/skills/${name}/SKILL.md`, content, enabled: true };
+let dir: string;
+
+async function write(relative: string, content: string): Promise<void> {
+  const file = path.join(dir, relative);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, content);
 }
 
-describe('buildPortedBlock', () => {
-  it('wraps memory and skills between markers, stripping skill frontmatter', () => {
-    const block = buildPortedBlock('# Project rules\n\nUse tabs.', [
-      skill('deploy', '---\nname: deploy\ndescription: Deploy the app\n---\nRun npm run deploy.', 'Deploy the app'),
-    ]);
-    expect(block.startsWith(PORT_BLOCK_START)).toBe(true);
-    expect(block.endsWith(PORT_BLOCK_END)).toBe(true);
-    expect(block).toContain('# Project rules');
-    expect(block).toContain('## Skill: deploy');
-    expect(block).toContain('Deploy the app');
-    expect(block).toContain('Run npm run deploy.');
-    expect(block).not.toContain('name: deploy');
-  });
+async function read(relative: string): Promise<string> {
+  return fs.readFile(path.join(dir, relative), 'utf8');
+}
 
-  it('skips skills whose body is empty after frontmatter removal', () => {
-    const block = buildPortedBlock('memory', [skill('empty', '---\nname: empty\n---\n')]);
-    expect(block).not.toContain('## Skill: empty');
-  });
+async function exists(relative: string): Promise<boolean> {
+  return fs.stat(path.join(dir, relative)).then(() => true, () => false);
+}
+
+beforeEach(async () => {
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'harness-port-'));
+});
+
+afterEach(async () => {
+  await fs.rm(dir, { recursive: true, force: true });
 });
 
 describe('mergePortedMemory', () => {
-  const block = buildPortedBlock('ported content', []);
+  const block = buildPortedBlock('ported content');
 
   it('returns just the block for an empty target', () => {
     expect(mergePortedMemory('', block)).toBe(block + '\n');
@@ -42,13 +51,128 @@ describe('mergePortedMemory', () => {
 
   it('replaces an existing block on re-port, preserving surrounding content', () => {
     const first = mergePortedMemory('before\n', block);
-    const withSuffix = first + '\nafter\n';
-    const newBlock = buildPortedBlock('updated content', []);
-    const merged = mergePortedMemory(withSuffix, newBlock);
+    const merged = mergePortedMemory(first + '\nafter\n', buildPortedBlock('updated content'));
     expect(merged).toContain('before');
     expect(merged).toContain('after');
     expect(merged).toContain('updated content');
     expect(merged).not.toContain('ported content');
     expect(merged.split(PORT_BLOCK_START).length).toBe(2);
+  });
+});
+
+describe('portHarness: Claude → Codex', () => {
+  beforeEach(async () => {
+    await write('CLAUDE.md', '# Rules\n\nUse tabs.\n');
+    await write('.claude/skills/deploy/SKILL.md', '---\nname: deploy\ndescription: Deploy the app\n---\nRun scripts/run.sh');
+    await write('.claude/skills/deploy/scripts/run.sh', 'echo deploy');
+    await write('.claude/skills/old/SKILL.md.disabled', '---\nname: old\n---\nOld');
+    await write('.claude/settings.json', JSON.stringify({
+      hooks: {
+        Stop: [{ hooks: [{ type: 'command', command: 'npm test' }] }],
+        Notification: [{ hooks: [{ type: 'command', command: 'notify' }] }],
+        SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR"/x.sh' }] }],
+      },
+    }));
+  });
+
+  it('plans without writing on dry run', async () => {
+    const plan = await portHarness(dir, 'claude', 'codex', true);
+    expect(plan.changed).toBe(true);
+    expect(plan.memory).toBe('ported');
+    expect(plan.skills).toEqual([{ name: 'deploy', action: 'add' }]);
+    expect(plan.hooks).toEqual([{ event: 'Stop', count: 1 }]);
+    expect(plan.skippedHooks).toEqual([
+      { event: 'Notification', reason: 'noEquivalent' },
+      { event: 'SessionStart', reason: 'claudeEnv' },
+    ]);
+    expect(await exists('AGENTS.md')).toBe(false);
+    expect(await exists('.agents')).toBe(false);
+  });
+
+  it('copies skills natively and keeps them out of AGENTS.md; a second port changes nothing', async () => {
+    await portHarness(dir, 'claude', 'codex', false);
+
+    const agents = await read('AGENTS.md');
+    expect(agents).toContain('Use tabs.');
+    expect(agents).not.toContain('deploy');
+    expect(await read('.agents/skills/deploy/SKILL.md')).toContain('Run scripts/run.sh');
+    expect(await read('.agents/skills/deploy/scripts/run.sh')).toBe('echo deploy');
+    expect(await exists('.agents/skills/old')).toBe(false);
+    expect(JSON.parse(await read('.codex/hooks.json')).hooks).toEqual({
+      Stop: [{ hooks: [{ type: 'command', command: 'npm test' }] }],
+    });
+
+    const again = await portHarness(dir, 'claude', 'codex', true);
+    expect(again.changed).toBe(false);
+    expect(again.memory).toBe('same');
+    expect(again.skills).toEqual([{ name: 'deploy', action: 'same' }]);
+  });
+
+  it('copies nothing from CLAUDE.md when it already imports AGENTS.md', async () => {
+    await write('CLAUDE.md', '@AGENTS.md\n\n## Claude only\n');
+    await write('AGENTS.md', '# Shared\n');
+    const plan = await portHarness(dir, 'claude', 'codex', false);
+    expect(plan.memory).toBe('sharedSource');
+    expect(await read('AGENTS.md')).toBe('# Shared\n');
+  });
+
+  it('leaves hooks alone for Antigravity', async () => {
+    const plan = await portHarness(dir, 'claude', 'antigravity', false);
+    expect(plan.hooks).toEqual([]);
+    expect(plan.skippedHooks.map((s) => s.reason)).toEqual(['unsupported', 'unsupported', 'unsupported']);
+    expect(await exists('.agents/hooks.json')).toBe(false);
+  });
+});
+
+describe('portHarness: Codex → Claude', () => {
+  it('imports AGENTS.md into CLAUDE.md instead of copying it, and brings skills and hooks', async () => {
+    await write('AGENTS.md', '# Shared rules\n');
+    await write('CLAUDE.md', '## Claude only\n');
+    await write('.agents/skills/lint/SKILL.md', '---\nname: lint\ndescription: Lint\n---\nRun lint');
+    await write('.codex/hooks.json', JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'lint' }] }] } }));
+
+    const plan = await portHarness(dir, 'codex', 'claude', false);
+    expect(plan.memory).toBe('imported');
+    expect(await read('CLAUDE.md')).toBe('@AGENTS.md\n\n## Claude only\n');
+    expect(await read('AGENTS.md')).toBe('# Shared rules\n');
+    expect(await read('.claude/skills/lint/SKILL.md')).toContain('Run lint');
+    expect(JSON.parse(await read('.claude/settings.json')).hooks.Stop).toHaveLength(1);
+
+    expect((await portHarness(dir, 'codex', 'claude', true)).changed).toBe(false);
+  });
+
+  it('moves CLAUDE.md into the old ported block so Claude does not read it twice', async () => {
+    await write('AGENTS.md', `# Top\n\n${buildPortedBlock('stale copy')}\n\n# Bottom\n`);
+    await write('CLAUDE.md', 'current claude rules\n');
+
+    const plan = await portHarness(dir, 'codex', 'claude', false);
+    expect(plan.memory).toBe('merged');
+    const agents = await read('AGENTS.md');
+    expect(agents).toContain('# Top');
+    expect(agents).toContain('current claude rules');
+    expect(agents).toContain('# Bottom');
+    expect(agents).not.toContain('stale copy');
+    expect(agents).not.toContain(PORT_BLOCK_END);
+    expect(await read('CLAUDE.md')).toBe('@AGENTS.md\n');
+  });
+});
+
+describe('syncMcpServers', () => {
+  it('adds missing servers to the other CLIs and is idempotent', async () => {
+    await write('.mcp.json', JSON.stringify({ mcpServers: { docs: { type: 'stdio', command: 'npx', args: ['docs-mcp'] } } }));
+
+    const preview = await syncMcpServers(dir, 'claude', ['codex', 'antigravity'], true);
+    expect(preview).toEqual([
+      { cli: 'codex', added: ['docs'], updated: [] },
+      { cli: 'antigravity', added: ['docs'], updated: [] },
+    ]);
+    expect(await exists('.agents/mcp_config.json')).toBe(false);
+
+    await syncMcpServers(dir, 'claude', ['codex', 'antigravity'], false);
+    expect(JSON.parse(await read('.agents/mcp_config.json')).mcpServers.docs).toEqual({ command: 'npx', args: ['docs-mcp'] });
+    expect(await read('.codex/config.toml')).toContain('docs-mcp');
+
+    const again = await syncMcpServers(dir, 'claude', ['codex', 'antigravity'], true);
+    expect(again.every((result) => result.added.length === 0 && result.updated.length === 0)).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { get, post, put, del } from './client';
-import type { CliId, HarnessSettings, HarnessSnapshot, McpServer } from '../plugins/harness/types';
+import type { CliId, HarnessSettings, HarnessSnapshot, McpServer, McpSyncResult, PortPlan } from '../plugins/harness/types';
 
 export type HarnessSnapshotMap = Record<CliId, HarnessSnapshot>;
 
@@ -85,9 +85,15 @@ export function updateSkill(
   return put(`/api/harness/${projectId}/${cli}/skills/${encodeURIComponent(name)}`, { content });
 }
 
-// Inline CLAUDE.md + skills into the target CLI's AGENTS.md (antigravity/codex).
-export function portFromClaude(projectId: string, cli: CliId): Promise<HarnessSnapshot> {
-  return post(`/api/harness/${projectId}/${cli}/port-from-claude`);
+// Port instructions, skills and hooks between Claude and Codex/Antigravity
+// (one side is claude). dryRun only returns the plan.
+export function port(projectId: string, from: CliId, to: CliId, dryRun: boolean): Promise<PortPlan> {
+  return post(`/api/harness/${projectId}/port`, { from, to, dryRun });
+}
+
+// Add/update from's MCP servers in every other CLI (never removes).
+export function syncMcp(projectId: string, from: CliId, dryRun: boolean): Promise<{ results: McpSyncResult[] }> {
+  return post(`/api/harness/${projectId}/mcp-sync`, { from, dryRun });
 }
 
 export function upsertMcp(

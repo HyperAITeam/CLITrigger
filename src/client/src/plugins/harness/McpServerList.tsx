@@ -10,6 +10,8 @@ interface McpServerListProps {
   saving: boolean;
   onUpsert: (server: McpServer) => Promise<void>;
   onRemove: (alias: string) => Promise<void>;
+  // Copy these servers into the other CLIs' configs.
+  onSync: () => void;
 }
 
 function maskValue(value: string): string {
@@ -25,7 +27,7 @@ function summarize(server: McpServer): string {
   return server.url ?? '—';
 }
 
-export default function McpServerList({ servers, saving, onUpsert, onRemove }: McpServerListProps) {
+export default function McpServerList({ servers, saving, onUpsert, onRemove, onSync }: McpServerListProps) {
   const { t } = useI18n();
   const { confirm } = useDialog();
   const [editing, setEditing] = useState<McpServer | null>(null);
@@ -62,9 +64,16 @@ export default function McpServerList({ servers, saving, onUpsert, onRemove }: M
     <div className="space-y-3 p-4 border border-warm-200 rounded-xl">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-warm-700">{t('harness.section.mcp')}</h4>
-        <Button variant="primary" size="sm" onClick={handleAdd}>
-          + {t('harness.mcp.add')}
-        </Button>
+        <div className="flex items-center gap-1">
+          {servers.length > 0 && (
+            <Button variant="secondary" size="sm" onClick={onSync} disabled={saving}>
+              {t('harness.mcp.sync')}
+            </Button>
+          )}
+          <Button variant="primary" size="sm" onClick={handleAdd}>
+            + {t('harness.mcp.add')}
+          </Button>
+        </div>
       </div>
 
       {servers.length === 0 ? (
