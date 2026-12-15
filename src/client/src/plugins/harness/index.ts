@@ -72,6 +72,10 @@ export const harnessClientPlugin: ClientPluginManifest = {
       'harness.port.memory.imported': 'CLAUDE.md: add an @AGENTS.md import',
       'harness.port.memory.merged':
         'AGENTS.md: the old copied block is replaced by the current CLAUDE.md; CLAUDE.md keeps only @AGENTS.md',
+      'harness.port.memory.unwrapped':
+        'AGENTS.md: the old copied block stays as plain text (its markers are removed); CLAUDE.md imports AGENTS.md',
+      'harness.port.memory.brokenMarkers':
+        'Instructions: AGENTS.md\'s clitrigger:port-from-claude markers were edited by hand, so it is left alone. Fix or remove the markers first.',
       'harness.port.memory.sharedSource': 'Instructions: CLAUDE.md already imports AGENTS.md, nothing to copy',
       'harness.port.memory.empty': 'Instructions: the source file is empty',
       'harness.port.skillsAdded': 'Add skills',
@@ -206,6 +210,10 @@ Static check findings:
       'harness.port.memory.imported': 'CLAUDE.md: @AGENTS.md 불러오기 추가',
       'harness.port.memory.merged':
         'AGENTS.md: 예전 복사 블록 자리에 지금 CLAUDE.md 내용을 넣고, CLAUDE.md에는 @AGENTS.md만 남김',
+      'harness.port.memory.unwrapped':
+        'AGENTS.md: 예전 복사 블록은 표시만 지우고 내용은 그대로 둠, CLAUDE.md는 AGENTS.md를 불러옴',
+      'harness.port.memory.brokenMarkers':
+        '지침: AGENTS.md의 clitrigger:port-from-claude 표시가 손으로 고쳐져 있어 건드리지 않음. 표시를 바로잡거나 지운 뒤 다시 하세요.',
       'harness.port.memory.sharedSource': '지침: CLAUDE.md가 이미 AGENTS.md를 불러와서 옮길 게 없음',
       'harness.port.memory.empty': '지침: 원본 파일이 비어 있음',
       'harness.port.skillsAdded': '스킬 추가',

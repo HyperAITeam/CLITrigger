@@ -58,6 +58,16 @@ export async function toggleSkill(projectPath: string, base: string[], name: str
   if (await exists(from)) await fs.rename(from, to);
 }
 
+// Rewrites only the MCP entry fields the harness models (`modeled`). Keys it
+// doesn't model (timeouts, tool filters, trust…) survive, and so does an
+// `enabled` switch when the new entry doesn't set one.
+export function mergeMcpEntry<T extends object>(previous: object | undefined, next: T, modeled: string[]): T {
+  const kept = Object.entries(previous ?? {}).filter(
+    ([key]) => !modeled.includes(key) || (key === 'enabled' && !('enabled' in next)),
+  );
+  return { ...Object.fromEntries(kept), ...next } as T;
+}
+
 // Hooks in a JSON file's `hooks` key ({ Event: [entries] }) — Claude's
 // settings.json and Codex's hooks.json share this shape. Neither has a
 // per-entry off switch, so disabled entries are parked in a sibling

@@ -73,7 +73,7 @@ export interface PortPlan {
   from: CliId;
   to: CliId;
   changed: boolean;
-  memory: 'ported' | 'imported' | 'merged' | 'sharedSource' | 'empty' | 'same';
+  memory: 'ported' | 'imported' | 'merged' | 'unwrapped' | 'sharedSource' | 'brokenMarkers' | 'empty' | 'same';
   files: { path: string; content: string }[];
   skills: { name: string; action: 'add' | 'update' | 'same' }[];
   hooks: { event: string; count: number }[];

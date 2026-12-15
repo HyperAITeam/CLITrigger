@@ -26,6 +26,10 @@ describe('hookScripts', () => {
     expect(hookScripts('"$CLAUDE_PROJECT_DIR"/.claude/hooks/a.sh')).toEqual(['./.claude/hooks/a.sh']);
     expect(hookScripts('node scripts/b.mjs --flag')).toEqual(['scripts/b.mjs']);
     expect(hookScripts('npm test')).toEqual([]);
+    // Paths under home or another variable can't be resolved: not reported.
+    expect(hookScripts('bash ~/.claude/hooks/notify.sh')).toEqual([]);
+    expect(hookScripts('bash $HOME/.claude/hooks/x.sh')).toEqual([]);
+    expect(hookScripts('bash "$(git rev-parse --show-toplevel)/scripts/x.sh"')).toEqual([]);
   });
 });
 

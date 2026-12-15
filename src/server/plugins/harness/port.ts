@@ -17,7 +17,10 @@ import type { CliId, McpServer } from './types.js';
 export const PORT_BLOCK_START = '<!-- clitrigger:port-from-claude:start -->';
 export const PORT_BLOCK_END = '<!-- clitrigger:port-from-claude:end -->';
 
-const IMPORT_AGENTS = /^@AGENTS\.md[ \t]*$/m;
+export const IMPORT_AGENTS = /^@AGENTS\.md[ \t]*$/m;
+
+// $CLAUDE_PROJECT_DIR and friends are unset under Codex: a command using them runs from the wrong path.
+const CLAUDE_ENV_REFERENCE = /\$\{?CLAUDE_\w+|%CLAUDE_\w+%/;
 
 // ponytail: the events Claude Code and Codex both define; matchers are copied as-is,
 // so a tool matcher the other CLI doesn't know (Edit|Write) simply never fires there.
@@ -34,12 +37,29 @@ export function buildPortedBlock(memory: string): string {
 
 function blockRange(text: string): [number, number] | null {
   const start = text.indexOf(PORT_BLOCK_START);
-  const end = text.indexOf(PORT_BLOCK_END);
-  return start !== -1 && end > start ? [start, end + PORT_BLOCK_END.length] : null;
+  const end = start === -1 ? -1 : text.indexOf(PORT_BLOCK_END, start);
+  return end === -1 ? null : [start, end + PORT_BLOCK_END.length];
 }
 
 export function hasPortedBlock(text: string): boolean {
   return blockRange(text) !== null;
+}
+
+/** A marker edited away or duplicated by hand: guessing the block's extent could delete user text. */
+export function hasBrokenMarkers(text: string): boolean {
+  const starts = text.split(PORT_BLOCK_START).length - 1;
+  const ends = text.split(PORT_BLOCK_END).length - 1;
+  if (starts === 0 && ends === 0) return false;
+  return starts !== 1 || ends !== 1 || !hasPortedBlock(text);
+}
+
+/** The ported text inside the block, without the auto-generated note. */
+function blockBody(text: string): string {
+  const [start, end] = blockRange(text)!;
+  return text
+    .slice(start + PORT_BLOCK_START.length, end - PORT_BLOCK_END.length)
+    .replace(/<!-- Auto-generated from CLAUDE\.md[^>]*-->/, '')
+    .trim();
 }
 
 /** Puts `block` where the ported block is, or appends it; text outside the markers is kept. */
@@ -54,7 +74,9 @@ export type MemoryAction =
   | 'ported' // CLAUDE.md copied into the AGENTS.md block
   | 'imported' // @AGENTS.md added to CLAUDE.md
   | 'merged' // the old block's place in AGENTS.md now holds CLAUDE.md, which only imports AGENTS.md
+  | 'unwrapped' // the old block stays in AGENTS.md as plain text; CLAUDE.md imports AGENTS.md
   | 'sharedSource' // CLAUDE.md already imports AGENTS.md: nothing to copy
+  | 'brokenMarkers' // AGENTS.md's block markers were edited by hand: left alone
   | 'empty'
   | 'same';
 
@@ -85,6 +107,7 @@ export async function portHarness(projectPath: string, from: CliId, to: CliId, d
   if (from === 'claude') {
     if (IMPORT_AGENTS.test(source.memory)) plan.memory = 'sharedSource';
     else if (!source.memory.trim()) plan.memory = 'empty';
+    else if (hasBrokenMarkers(target.memory)) plan.memory = 'brokenMarkers';
     else {
       const next = mergePortedMemory(target.memory, buildPortedBlock(source.memory));
       if (next !== target.memory) {
@@ -92,16 +115,21 @@ export async function portHarness(projectPath: string, from: CliId, to: CliId, d
         writeMemory(to, target.filePaths.memory, next);
       }
     }
-  } else if (hasPortedBlock(source.memory) && !mergePortedMemory(source.memory, '').trim()) {
+  } else if (hasBrokenMarkers(source.memory)) plan.memory = 'brokenMarkers';
+  else if (hasPortedBlock(source.memory) && !mergePortedMemory(source.memory, '').trim()) {
     // AGENTS.md is only the copy of CLAUDE.md: nothing new for Claude ('same').
   } else if (hasPortedBlock(source.memory)) {
     // AGENTS.md holds a copy of CLAUDE.md plus its own content. Importing it
     // as-is would make Claude read the copy twice, so CLAUDE.md's current text
     // takes the block's place (unwrapped) and CLAUDE.md keeps only the import.
-    const claudeBody = target.memory.replace(IMPORT_AGENTS, '').trim();
-    plan.memory = 'merged';
-    writeMemory(from, source.filePaths.memory, mergePortedMemory(source.memory, claudeBody));
-    writeMemory(to, target.filePaths.memory, '@AGENTS.md\n');
+    // If CLAUDE.md is empty or already imports AGENTS.md, the block is the only
+    // copy of those rules: its own text stays, just without the markers.
+    const imports = IMPORT_AGENTS.test(target.memory);
+    const claudeBody = target.memory.trim();
+    const keepBlock = imports || !claudeBody;
+    plan.memory = keepBlock ? 'unwrapped' : 'merged';
+    writeMemory(from, source.filePaths.memory, mergePortedMemory(source.memory, keepBlock ? blockBody(source.memory) : claudeBody));
+    if (!imports) writeMemory(to, target.filePaths.memory, '@AGENTS.md\n');
   } else if (!source.memory.trim()) plan.memory = 'empty';
   else if (!IMPORT_AGENTS.test(target.memory)) {
     plan.memory = 'imported';
@@ -142,8 +170,7 @@ export async function portHarness(projectPath: string, from: CliId, to: CliId, d
       let count = 0;
       for (const entry of entries) {
         const json = JSON.stringify(entry);
-        // $CLAUDE_PROJECT_DIR and friends are unset under Codex: the command would run from the wrong path.
-        if (from === 'claude' && json.includes('CLAUDE_')) {
+        if (from === 'claude' && CLAUDE_ENV_REFERENCE.test(json)) {
           plan.skippedHooks.push({ event, reason: 'claudeEnv' });
           continue;
         }
@@ -165,8 +192,10 @@ export async function portHarness(projectPath: string, from: CliId, to: CliId, d
 }
 
 function sameServer(a: McpServer, b: McpServer): boolean {
-  // Transport is left out: Codex reads every URL server back as http.
-  const key = (s: McpServer) => JSON.stringify([s.command, s.args, s.env, s.url, s.headers]);
+  // Transport is left out: Codex reads every URL server back as http. An empty
+  // env/args/headers equals a missing one (Codex/Antigravity drop empty objects on write).
+  const clean = (value: unknown) => (value && typeof value === 'object' && Object.keys(value).length === 0 ? undefined : value);
+  const key = (s: McpServer) => JSON.stringify([s.command, s.args, s.env, s.url, s.headers].map(clean));
   return key(a) === key(b);
 }
 

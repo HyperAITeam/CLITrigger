@@ -10,7 +10,7 @@ import {
   deepMerge,
   pruneUndefined,
 } from '../io.js';
-import { readSkills, writeSkill, toggleSkill, writeHooksBlock, toggleParkedHook } from '../shared.js';
+import { readSkills, writeSkill, toggleSkill, writeHooksBlock, toggleParkedHook, mergeMcpEntry } from '../shared.js';
 import type { HarnessAdapter, HarnessPlugin, HarnessSettings, HarnessSnapshot, McpServer } from '../types.js';
 
 interface ClaudeSettingsRaw {
@@ -244,7 +244,9 @@ export const claudeHarnessAdapter: HarnessAdapter = {
     const mp = mcpPath(projectPath);
     const file = await readJsonOrEmpty<ClaudeMcpFile>(mp);
     const servers = { ...(file.mcpServers ?? {}) };
-    servers[server.alias] = toMcpEntry(server);
+    servers[server.alias] = mergeMcpEntry(servers[server.alias], toMcpEntry(server), [
+      'type', 'command', 'args', 'env', 'url', 'headers',
+    ]);
     await atomicWriteJson(mp, { ...file, mcpServers: servers });
   },
 

@@ -12,7 +12,7 @@ import {
   deepMerge,
   pruneUndefined,
 } from '../io.js';
-import { readSkills, writeSkill, toggleSkill } from '../shared.js';
+import { readSkills, writeSkill, toggleSkill, mergeMcpEntry } from '../shared.js';
 import type { HarnessAdapter, HarnessPlugin, HarnessSettings, HarnessSnapshot, McpServer } from '../types.js';
 
 // Antigravity scans .agents/skills (shared with Codex).
@@ -247,7 +247,9 @@ export const antigravityHarnessAdapter: HarnessAdapter = {
     const mcpp = mcpConfigPath(projectPath);
     const existing = await readJsonOrEmpty<AntigravityMcpConfigRaw>(mcpp);
     const servers = { ...(existing.mcpServers ?? {}) };
-    servers[server.alias] = toMcpEntry(server);
+    servers[server.alias] = mergeMcpEntry(servers[server.alias], toMcpEntry(server), [
+      'command', 'args', 'env', 'httpUrl', 'url', 'headers', 'enabled',
+    ]);
     const next = { ...existing, mcpServers: servers };
     await atomicWriteJson(mcpp, next);
   },

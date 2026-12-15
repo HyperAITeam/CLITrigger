@@ -12,7 +12,7 @@ import {
   deepMerge,
   pruneUndefined,
 } from '../io.js';
-import { readSkills, writeSkill, toggleSkill, writeHooksBlock, toggleParkedHook } from '../shared.js';
+import { readSkills, writeSkill, toggleSkill, writeHooksBlock, toggleParkedHook, mergeMcpEntry } from '../shared.js';
 import type { HarnessAdapter, HarnessPlugin, HarnessSettings, HarnessSnapshot, McpServer } from '../types.js';
 
 interface CodexConfigRaw {
@@ -243,7 +243,9 @@ export const codexHarnessAdapter: HarnessAdapter = {
     const cp = configPath(projectPath);
     const existing = await readConfig(cp);
     const servers = { ...(existing.mcp_servers ?? {}) };
-    servers[server.alias] = toMcpEntry(server);
+    servers[server.alias] = mergeMcpEntry(servers[server.alias], toMcpEntry(server), [
+      'command', 'args', 'env', 'url', 'http_headers', 'enabled',
+    ]);
     await writeConfig(cp, { ...existing, mcp_servers: servers });
   },
 

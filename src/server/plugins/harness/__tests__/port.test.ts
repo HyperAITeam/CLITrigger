@@ -71,6 +71,8 @@ describe('portHarness: Claude → Codex', () => {
         Stop: [{ hooks: [{ type: 'command', command: 'npm test' }] }],
         Notification: [{ hooks: [{ type: 'command', command: 'notify' }] }],
         SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR"/x.sh' }] }],
+        // Mentions CLAUDE_ but uses no Claude variable: ported.
+        PreToolUse: [{ hooks: [{ type: 'command', command: 'echo CLAUDE_MD updated' }] }],
       },
     }));
   });
@@ -80,7 +82,7 @@ describe('portHarness: Claude → Codex', () => {
     expect(plan.changed).toBe(true);
     expect(plan.memory).toBe('ported');
     expect(plan.skills).toEqual([{ name: 'deploy', action: 'add' }]);
-    expect(plan.hooks).toEqual([{ event: 'Stop', count: 1 }]);
+    expect(plan.hooks).toEqual([{ event: 'Stop', count: 1 }, { event: 'PreToolUse', count: 1 }]);
     expect(plan.skippedHooks).toEqual([
       { event: 'Notification', reason: 'noEquivalent' },
       { event: 'SessionStart', reason: 'claudeEnv' },
@@ -100,6 +102,7 @@ describe('portHarness: Claude → Codex', () => {
     expect(await exists('.agents/skills/old')).toBe(false);
     expect(JSON.parse(await read('.codex/hooks.json')).hooks).toEqual({
       Stop: [{ hooks: [{ type: 'command', command: 'npm test' }] }],
+      PreToolUse: [{ hooks: [{ type: 'command', command: 'echo CLAUDE_MD updated' }] }],
     });
 
     const again = await portHarness(dir, 'claude', 'codex', true);
@@ -121,10 +124,19 @@ describe('portHarness: Claude → Codex', () => {
     expect(await read('AGENTS.md')).toBe('# Shared\n');
   });
 
+  it('leaves AGENTS.md alone when its block markers were edited by hand', async () => {
+    const agents = `${PORT_BLOCK_START}\n\nold copy\n\n## Codex own\n\nKEEP ME\n`;
+    await write('AGENTS.md', agents);
+    const plan = await portHarness(dir, 'claude', 'codex', false);
+    expect(plan.memory).toBe('brokenMarkers');
+    expect(await read('AGENTS.md')).toBe(agents);
+    expect((await portHarness(dir, 'codex', 'claude', true)).memory).toBe('brokenMarkers');
+  });
+
   it('leaves hooks alone for Antigravity', async () => {
     const plan = await portHarness(dir, 'claude', 'antigravity', false);
     expect(plan.hooks).toEqual([]);
-    expect(plan.skippedHooks.map((s) => s.reason)).toEqual(['unsupported', 'unsupported', 'unsupported']);
+    expect(plan.skippedHooks.map((s) => s.reason)).toEqual(['unsupported', 'unsupported', 'unsupported', 'unsupported']);
     expect(await exists('.agents/hooks.json')).toBe(false);
   });
 });
@@ -160,6 +172,23 @@ describe('portHarness: Codex → Claude', () => {
     expect(agents).not.toContain(PORT_BLOCK_END);
     expect(await read('CLAUDE.md')).toBe('@AGENTS.md\n');
   });
+
+  it.each([
+    ['empty', ''],
+    ['importing AGENTS.md already', '@AGENTS.md\n\n## Claude only\n'],
+  ])('keeps the block text when CLAUDE.md is %s', async (_case, claude) => {
+    await write('AGENTS.md', `# Top\n\n${buildPortedBlock('the only copy')}\n`);
+    await write('CLAUDE.md', claude);
+
+    const plan = await portHarness(dir, 'codex', 'claude', false);
+    expect(plan.memory).toBe('unwrapped');
+    const agents = await read('AGENTS.md');
+    expect(agents).toContain('# Top');
+    expect(agents).toContain('the only copy');
+    expect(agents).not.toContain(PORT_BLOCK_START);
+    expect(agents).not.toContain('Auto-generated');
+    expect(await read('CLAUDE.md')).toBe(claude || '@AGENTS.md\n');
+  });
 });
 
 describe('syncMcpServers', () => {
@@ -179,5 +208,20 @@ describe('syncMcpServers', () => {
 
     const again = await syncMcpServers(dir, 'claude', ['codex', 'antigravity'], true);
     expect(again.every((result) => result.added.length === 0 && result.updated.length === 0)).toBe(true);
+  });
+
+  it('treats an empty env as no env, and keeps the target entry\'s own keys and off switch', async () => {
+    await write('.mcp.json', JSON.stringify({ mcpServers: { docs: { type: 'stdio', command: 'npx', args: ['docs-mcp', '--v2'], env: {} } } }));
+    await write('.codex/config.toml', '[mcp_servers.docs]\ncommand = "npx"\nargs = ["docs-mcp"]\nstartup_timeout_sec = 60\nenabled = false\n');
+
+    const [codex] = await syncMcpServers(dir, 'claude', ['codex'], false);
+    expect(codex.updated).toEqual(['docs']);
+    const config = await read('.codex/config.toml');
+    expect(config).toContain('--v2');
+    expect(config).toContain('startup_timeout_sec = 60');
+    expect(config).toContain('enabled = false');
+
+    const [again] = await syncMcpServers(dir, 'claude', ['codex'], true);
+    expect(again.updated).toEqual([]);
   });
 });

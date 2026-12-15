@@ -2,6 +2,7 @@ import os from 'os';
 import path from 'path';
 import { exists, readTextOrEmpty, safeJoin } from './io.js';
 import { adapters } from './adapters/index.js';
+import { IMPORT_AGENTS } from './port.js';
 
 // Static harness lint: no AI, just things that are cheap to prove wrong.
 
@@ -23,8 +24,6 @@ export interface HarnessIssue {
 // project_doc_max_bytes (32 KiB by default).
 const CLAUDE_MD_MAX_CHARS = 40_000;
 const AGENTS_MD_MAX_BYTES = 32 * 1024;
-
-const IMPORT_AGENTS = /^@AGENTS\.md[ \t]*$/m;
 
 /** Relative paths a markdown file names: `inline code` that looks like a path, and Claude @imports. */
 export function mentionedPaths(markdown: string): { inline: string[]; imports: string[] } {
@@ -49,9 +48,10 @@ export function mentionedPaths(markdown: string): { inline: string[]; imports: s
 /** Script files a hook command runs, with $CLAUDE_PROJECT_DIR resolved to the project root. */
 export function hookScripts(command: string): string[] {
   const resolved = command.replace(/"?\$\{?CLAUDE_PROJECT_DIR\}?"?/g, '.');
-  return [...resolved.matchAll(/[\w.\-\\/:]+\.(?:sh|js|mjs|cjs|ts|py|ps1|bat|cmd)\b/g)]
+  return [...resolved.matchAll(/[^\s"'`;|&<>]+\.(?:sh|js|mjs|cjs|ts|py|ps1|bat|cmd)\b/g)]
     .map(([match]) => match)
-    .filter((match) => !match.includes('://'));
+    // Home (~), other variables ($HOME, %APPDATA%, $(…)) and URLs can't be resolved here.
+    .filter((match) => !/[~$%(){}]/.test(match) && !match.includes('://'));
 }
 
 function collectCommands(value: unknown, out: string[] = []): string[] {
