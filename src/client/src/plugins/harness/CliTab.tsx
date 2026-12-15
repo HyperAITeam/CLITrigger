@@ -217,17 +217,17 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
       )}
 
       {snapshot.warnings.includes('codex.trustLevelMissing') && (
-        <div className="p-3 border border-status-warning/30 rounded-lg bg-status-warning/5 text-xs text-warm-600">
+        <div className="p-3 border border-status-warning/30 rounded-lg bg-status-warning/5 text-xs text-theme-text-tertiary">
           <p className="font-semibold mb-1">{t('harness.warning.codexTrustLevel.title')}</p>
           <p className="mb-2">{t('harness.warning.codexTrustLevel.body')}</p>
-          <pre className="px-2 py-1 bg-warm-50 border border-warm-150 rounded-md text-[11px] font-mono whitespace-pre-wrap break-all">
+          <pre className="px-2 py-1 bg-theme-bg-secondary border border-theme-border rounded-md text-[11px] font-mono whitespace-pre-wrap break-all">
 {`[projects."${snapshot.filePaths.settings.replace(/[\\/]\.codex[\\/]config\.toml$/, '').replace(/\\/g, '\\\\')}"]\ntrust_level = "trusted"`}
           </pre>
         </div>
       )}
 
       {cli === 'codex' && (
-        <div className="p-3 border border-warm-200 rounded-lg bg-warm-50 text-xs text-warm-500">
+        <div className="p-3 border border-theme-border rounded-lg bg-theme-bg-secondary text-xs text-theme-muted">
           {t('harness.warning.tomlComments')}
         </div>
       )}
@@ -263,7 +263,7 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
           <button
             type="button"
             onClick={() => setCreatingLocal(true)}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs text-warm-400 hover:text-warm-600 border border-dashed border-warm-200 hover:border-warm-300 rounded-xl transition-colors"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs text-theme-faint hover:text-theme-text-tertiary border border-dashed border-theme-border hover:border-theme-border-strong rounded-xl transition-colors"
           >
             <Plus size={14} />
             {t('harness.localMemory.create') || 'Create CLAUDE.local.md'}

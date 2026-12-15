@@ -46,21 +46,21 @@ export default function SkillsPanel({ skills, directory, saving, onSave, onToggl
   };
 
   return (
-    <div className="space-y-3 p-4 border border-warm-200 rounded-xl">
+    <div className="space-y-3 p-4 border border-theme-border rounded-xl">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-warm-700">Skills</h4>
-        <code className="text-[10px] text-warm-400">{directory}</code>
+        <h4 className="text-sm font-semibold text-theme-text-secondary">Skills</h4>
+        <code className="text-[10px] text-theme-faint">{directory}</code>
       </div>
 
       {list.length === 0 ? (
-        <p className="text-xs text-warm-400">{t('harness.skills.empty') || 'No skills found.'}</p>
+        <p className="text-xs text-theme-faint">{t('harness.skills.empty') || 'No skills found.'}</p>
       ) : (
         <div className="space-y-1.5">
           {list.map((skill) => {
             const isOpen = openName === skill.name;
             return (
-              <div key={skill.name} className="border border-warm-150 rounded-lg overflow-hidden">
-                <div className="flex items-start gap-2 px-3 py-2 bg-warm-50 hover:bg-warm-100 transition-colors">
+              <div key={skill.name} className="border border-theme-border rounded-lg overflow-hidden">
+                <div className="flex items-start gap-2 px-3 py-2 bg-theme-bg-secondary hover:bg-theme-bg transition-colors">
                   <input
                     type="checkbox"
                     checked={skill.enabled}
@@ -74,25 +74,25 @@ export default function SkillsPanel({ skills, directory, saving, onSave, onToggl
                     onClick={() => toggle(skill)}
                     className={`flex-1 min-w-0 flex items-start gap-2 text-left${skill.enabled ? '' : ' opacity-50'}`}
                   >
-                    <span className="mt-0.5 text-warm-400 flex-shrink-0">
+                    <span className="mt-0.5 text-theme-faint flex-shrink-0">
                       {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-xs font-semibold text-warm-700 font-mono">/{skill.name}</span>
+                      <span className="block text-xs font-semibold text-theme-text-secondary font-mono">/{skill.name}</span>
                       {skill.description && (
-                        <span className="block text-[11px] text-warm-400 mt-0.5 line-clamp-2">{skill.description}</span>
+                        <span className="block text-[11px] text-theme-faint mt-0.5 line-clamp-2">{skill.description}</span>
                       )}
                     </span>
                   </button>
                 </div>
                 {isOpen && (
-                  <div className="p-3 space-y-2 border-t border-warm-150">
-                    <code className="block text-[10px] text-warm-400 truncate" title={skill.path}>{skill.path}</code>
+                  <div className="p-3 space-y-2 border-t border-theme-border">
+                    <code className="block text-[10px] text-theme-faint truncate" title={skill.path}>{skill.path}</code>
                     <textarea
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
                       spellCheck={false}
-                      className="w-full h-80 px-3 py-2 text-xs font-mono leading-relaxed border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent resize-y"
+                      className="w-full h-80 px-3 py-2 text-xs font-mono leading-relaxed border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent resize-y"
                     />
                     <div className="flex items-center gap-3">
                       <Button
@@ -103,7 +103,7 @@ export default function SkillsPanel({ skills, directory, saving, onSave, onToggl
                       >
                         {saving ? t('harness.saving') : t('harness.save')}
                       </Button>
-                      {!dirty && <span className="text-xs text-warm-400">{t('harness.noChanges')}</span>}
+                      {!dirty && <span className="text-xs text-theme-faint">{t('harness.noChanges')}</span>}
                     </div>
                   </div>
                 )}

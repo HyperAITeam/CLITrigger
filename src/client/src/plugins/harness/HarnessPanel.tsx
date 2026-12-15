@@ -63,14 +63,14 @@ export default function HarnessPanel({ project }: PluginPanelProps) {
 
   return (
     <div className="space-y-4">
-      <div className="p-3 border border-status-warning/30 rounded-lg bg-status-warning/5 text-xs text-warm-600">
+      <div className="p-3 border border-status-warning/30 rounded-lg bg-status-warning/5 text-xs text-theme-text-tertiary">
         <p className="font-semibold mb-1">{t('harness.warning.worktreeIsolation.title')}</p>
         <p>{t('harness.warning.worktreeIsolation.body')}</p>
       </div>
 
       <HarnessCheck projectId={project.id} refreshKey={snapshots} />
 
-      <div className="flex items-center gap-1 border-b border-warm-200">
+      <div className="flex items-center gap-1 border-b border-theme-border">
         {CLI_IDS.map((cli) => (
           <button
             key={cli}
@@ -79,7 +79,7 @@ export default function HarnessPanel({ project }: PluginPanelProps) {
             className={`px-4 py-2 text-xs font-medium border-b-2 -mb-px transition-colors ${
               active === cli
                 ? 'border-accent text-accent-dark'
-                : 'border-transparent text-warm-500 hover:text-warm-700'
+                : 'border-transparent text-theme-muted hover:text-theme-text-secondary'
             }`}
           >
             {t(`harness.cli.${cli}`)}
@@ -94,7 +94,7 @@ export default function HarnessPanel({ project }: PluginPanelProps) {
       )}
 
       {!snapshots && !loadError && (
-        <p className="text-xs text-warm-400">{t('harness.loading')}</p>
+        <p className="text-xs text-theme-faint">{t('harness.loading')}</p>
       )}
 
       {snapshots && (

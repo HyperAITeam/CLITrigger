@@ -97,11 +97,11 @@ export default function PortBox({ projectId, cli, snapshot, unsaved, onPorted, o
   };
 
   return (
-    <div className="p-3 border border-warm-200 rounded-lg bg-warm-50 space-y-2">
+    <div className="p-3 border border-theme-border rounded-lg bg-theme-bg-secondary space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 text-xs text-warm-500">
+        <div className="min-w-0 text-xs text-theme-muted">
           <p>{t(reverse ? 'harness.port.noteReverse' : 'harness.port.note')}</p>
-          <p aria-live="polite" className={`mt-1 font-medium ${plan?.changed ? 'text-status-warning' : 'text-warm-400'}`}>
+          <p aria-live="polite" className={`mt-1 font-medium ${plan?.changed ? 'text-status-warning' : 'text-theme-faint'}`}>
             {!plan ? t('harness.port.checking') : plan.changed ? t('harness.port.pending') : t('harness.port.upToDate')}
           </p>
         </div>
@@ -116,17 +116,17 @@ export default function PortBox({ projectId, cli, snapshot, unsaved, onPorted, o
         </Button>
       </div>
       {lines.length > 0 && (
-        <ul className="pl-4 list-disc text-xs text-warm-600 space-y-0.5">
+        <ul className="pl-4 list-disc text-xs text-theme-text-tertiary space-y-0.5">
           {lines.map((line) => <li key={line}>{line}</li>)}
         </ul>
       )}
       {plan && plan.files.length > 0 && (
         <details className="text-xs">
-          <summary className="cursor-pointer text-warm-500 hover:text-warm-700">{t('harness.port.previewFiles')}</summary>
+          <summary className="cursor-pointer text-theme-muted hover:text-theme-text-secondary">{t('harness.port.previewFiles')}</summary>
           {plan.files.map((file) => (
             <div key={file.path} className="mt-2">
-              <code className="text-[11px] text-warm-500 break-all">{file.path}</code>
-              <pre className="mt-1 max-h-64 overflow-auto px-2 py-1 bg-warm-100 border border-warm-150 rounded-md text-[11px] font-mono whitespace-pre-wrap break-words">
+              <code className="text-[11px] text-theme-muted break-all">{file.path}</code>
+              <pre className="mt-1 max-h-64 overflow-auto px-2 py-1 bg-theme-bg border border-theme-border rounded-md text-[11px] font-mono whitespace-pre-wrap break-words">
                 {file.content}
               </pre>
             </div>

@@ -48,12 +48,12 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
   const renderCommands = (entry: HookEntry) => (
     <>
       {entry.matcher !== undefined && entry.matcher !== '' && (
-        <span className="inline-block px-1.5 py-0.5 mr-1.5 rounded-md bg-warm-200/60 text-warm-600 font-mono">
+        <span className="inline-block px-1.5 py-0.5 mr-1.5 rounded-md bg-theme-bg-tertiary/60 text-theme-text-tertiary font-mono">
           {entry.matcher}
         </span>
       )}
       {(entry.hooks ?? [entry]).map((h, j) => (
-        <code key={j} className="block mt-0.5 px-2 py-1 rounded-md bg-theme-card border border-warm-150 text-warm-600 font-mono whitespace-pre-wrap break-all">
+        <code key={j} className="block mt-0.5 px-2 py-1 rounded-md bg-theme-card border border-theme-border text-theme-text-tertiary font-mono whitespace-pre-wrap break-all">
           {h.command ?? JSON.stringify(h)}
         </code>
       ))}
@@ -79,8 +79,8 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
     const group = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
     const enabled = group.enabled !== false;
     return (
-      <div key={name} className="p-2.5 bg-warm-50 border border-warm-150 rounded-lg">
-        <label className="flex items-center gap-2 text-xs font-semibold text-warm-700 font-mono mb-1.5 cursor-pointer">
+      <div key={name} className="p-2.5 bg-theme-bg-secondary border border-theme-border rounded-lg">
+        <label className="flex items-center gap-2 text-xs font-semibold text-theme-text-secondary font-mono mb-1.5 cursor-pointer">
           <input
             type="checkbox"
             checked={enabled}
@@ -94,7 +94,7 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
         <div className={`space-y-1.5 text-[11px]${enabled ? '' : ' opacity-50'}`}>
           {Object.entries(group).filter(([key]) => key !== 'enabled').map(([event, entries]) => (
             <div key={event}>
-              <span className="font-mono text-warm-500">{event}</span>
+              <span className="font-mono text-theme-muted">{event}</span>
               {(asEntries(entries) ?? []).map((entry, i) => <div key={i}>{renderCommands(entry)}</div>)}
             </div>
           ))}
@@ -136,11 +136,11 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
   };
 
   return (
-    <div className="space-y-3 p-4 border border-warm-200 rounded-xl">
+    <div className="space-y-3 p-4 border border-theme-border rounded-xl">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-warm-700">Hooks</h4>
+        <h4 className="text-sm font-semibold text-theme-text-secondary">Hooks</h4>
         <div className="flex items-center gap-2 min-w-0">
-          <code className="text-[10px] text-warm-400 truncate" title={filePath}>{filePath}</code>
+          <code className="text-[10px] text-theme-faint truncate" title={filePath}>{filePath}</code>
           {!editing && (
             <Button
               variant="ghost"
@@ -161,7 +161,7 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             spellCheck={false}
-            className="w-full h-64 px-3 py-2 text-xs font-mono leading-relaxed border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent resize-y"
+            className="w-full h-64 px-3 py-2 text-xs font-mono leading-relaxed border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent resize-y"
           />
           {jsonError && <p className="text-xs text-status-error">{jsonError}</p>}
           <div className="flex items-center gap-3">
@@ -182,7 +182,7 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
           </div>
         </>
       ) : !hasHooks ? (
-        <p className="text-xs text-warm-400">{t('harness.hooks.empty') || 'No hooks configured.'}</p>
+        <p className="text-xs text-theme-faint">{t('harness.hooks.empty') || 'No hooks configured.'}</p>
       ) : named ? (
         <div className="space-y-2">{events.map(renderNamedGroup)}</div>
       ) : (
@@ -192,13 +192,13 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
             const entries = value === undefined ? [] : asEntries(value);
             const parked = asEntries(disabledHooks?.[event]) ?? [];
             return (
-              <div key={event} className="p-2.5 bg-warm-50 border border-warm-150 rounded-lg">
-                <div className="text-xs font-semibold text-warm-700 font-mono mb-1.5">{event}</div>
+              <div key={event} className="p-2.5 bg-theme-bg-secondary border border-theme-border rounded-lg">
+                <div className="text-xs font-semibold text-theme-text-secondary font-mono mb-1.5">{event}</div>
                 <div className="space-y-1.5">
                   {entries ? (
                     entries.map((entry, i) => renderEntry(event, entry, i, true))
                   ) : (
-                    <pre className="text-[11px] text-warm-500 font-mono whitespace-pre-wrap break-all">
+                    <pre className="text-[11px] text-theme-muted font-mono whitespace-pre-wrap break-all">
                       {JSON.stringify(value, null, 2)}
                     </pre>
                   )}
@@ -207,7 +207,7 @@ export default function HooksPanel({ hooks, disabledHooks, filePath, saving, onS
               </div>
             );
           })}
-          {hasParked && <p className="text-[11px] text-warm-400">{t('harness.hooks.parkedNote')}</p>}
+          {hasParked && <p className="text-[11px] text-theme-faint">{t('harness.hooks.parkedNote')}</p>}
         </div>
       )}
     </div>

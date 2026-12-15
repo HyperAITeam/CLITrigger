@@ -61,9 +61,9 @@ export default function McpServerList({ servers, saving, onUpsert, onRemove, onS
   };
 
   return (
-    <div className="space-y-3 p-4 border border-warm-200 rounded-xl">
+    <div className="space-y-3 p-4 border border-theme-border rounded-xl">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-warm-700">{t('harness.section.mcp')}</h4>
+        <h4 className="text-sm font-semibold text-theme-text-secondary">{t('harness.section.mcp')}</h4>
         <div className="flex items-center gap-1">
           {servers.length > 0 && (
             <Button variant="secondary" size="sm" onClick={onSync} disabled={saving}>
@@ -77,7 +77,7 @@ export default function McpServerList({ servers, saving, onUpsert, onRemove, onS
       </div>
 
       {servers.length === 0 ? (
-        <p className="text-xs text-warm-400">{t('harness.mcp.empty')}</p>
+        <p className="text-xs text-theme-faint">{t('harness.mcp.empty')}</p>
       ) : (
         <ul className="space-y-2">
           {servers.map((server) => {
@@ -86,25 +86,25 @@ export default function McpServerList({ servers, saving, onUpsert, onRemove, onS
             return (
               <li
                 key={server.alias}
-                className="p-3 border border-warm-150 rounded-lg bg-warm-50 flex items-start justify-between gap-3"
+                className="p-3 border border-theme-border rounded-lg bg-theme-bg-secondary flex items-start justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <code className="text-xs font-semibold text-warm-700">{server.alias}</code>
-                    <span className="text-[10px] uppercase px-1.5 py-0.5 rounded-md bg-warm-200 text-warm-500">
+                    <code className="text-xs font-semibold text-theme-text-secondary">{server.alias}</code>
+                    <span className="text-[10px] uppercase px-1.5 py-0.5 rounded-md bg-theme-bg-tertiary text-theme-muted">
                       {server.transport}
                     </span>
                     {hasSecrets && (
-                      <span className="text-[10px] uppercase px-1.5 py-0.5 rounded-md bg-warm-150 text-warm-500">
+                      <span className="text-[10px] uppercase px-1.5 py-0.5 rounded-md bg-theme-bg-tertiary text-theme-muted">
                         env
                       </span>
                     )}
                   </div>
-                  <code className="text-xs font-mono text-warm-500 break-all">
+                  <code className="text-xs font-mono text-theme-muted break-all">
                     {summarize(server)}
                   </code>
                   {server.env && Object.keys(server.env).length > 0 && (
-                    <div className="mt-1 text-[10px] font-mono text-warm-400 space-y-0.5">
+                    <div className="mt-1 text-[10px] font-mono text-theme-faint space-y-0.5">
                       {Object.entries(server.env).map(([k, v]) => (
                         <div key={k}>{k}={maskValue(v)}</div>
                       ))}

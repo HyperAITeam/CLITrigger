@@ -87,11 +87,11 @@ export default function HarnessCheck({ projectId, refreshKey }: HarnessCheckProp
   };
 
   return (
-    <div className="space-y-3 p-4 border border-warm-200 rounded-xl">
+    <div className="space-y-3 p-4 border border-theme-border rounded-xl">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h4 className="text-sm font-semibold text-warm-700">{t('harness.check.title')}</h4>
-          <p className="text-xs text-warm-500">{t('harness.check.desc')}</p>
+          <h4 className="text-sm font-semibold text-theme-text-secondary">{t('harness.check.title')}</h4>
+          <p className="text-xs text-theme-muted">{t('harness.check.desc')}</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <Button variant="secondary" size="sm" onClick={handleCheck} disabled={checking}>
@@ -105,13 +105,13 @@ export default function HarnessCheck({ projectId, refreshKey }: HarnessCheckProp
 
       {error && <div className="p-3 rounded-lg bg-status-error/5 text-xs text-status-error">{error}</div>}
 
-      {issues && issues.length === 0 && <p aria-live="polite" className="text-xs text-warm-400">{t('harness.check.clean')}</p>}
+      {issues && issues.length === 0 && <p aria-live="polite" className="text-xs text-theme-faint">{t('harness.check.clean')}</p>}
 
       {issues && issues.length > 0 && (
         <ul aria-live="polite" className="space-y-1">
           {issues.map((issue, index) => (
-            <li key={index} className="text-xs text-warm-600 break-words">
-              <code className="text-[11px] text-warm-500 break-all">{issue.file}</code> — {describe(issue)}
+            <li key={index} className="text-xs text-theme-text-tertiary break-words">
+              <code className="text-[11px] text-theme-muted break-all">{issue.file}</code> — {describe(issue)}
             </li>
           ))}
         </ul>

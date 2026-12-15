@@ -134,15 +134,15 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
   };
 
   return (
-    <div className="space-y-3 p-4 border border-warm-200 rounded-xl" onKeyDown={handleEditorKeyDown}>
+    <div className="space-y-3 p-4 border border-theme-border rounded-xl" onKeyDown={handleEditorKeyDown}>
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-warm-700 font-mono">{fileName}</h4>
+        <h4 className="text-sm font-semibold text-theme-text-secondary font-mono">{fileName}</h4>
         <div className="flex items-center gap-2 min-w-0">
-          <code className="text-[10px] text-warm-400 truncate" title={filePath}>{filePath}</code>
+          <code className="text-[10px] text-theme-faint truncate" title={filePath}>{filePath}</code>
           <button
             type="button"
             onClick={openFind}
-            className="p-1 text-warm-400 hover:text-warm-600 hover:bg-warm-100 rounded-md transition-colors flex-shrink-0"
+            className="p-1 text-theme-faint hover:text-theme-text-tertiary hover:bg-theme-bg rounded-md transition-colors flex-shrink-0"
             title={t('harness.find.open')}
           >
             <Search size={14} />
@@ -150,7 +150,7 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
           <button
             type="button"
             onClick={() => { setExpanded((v) => !v); setHeight(null); }}
-            className="p-1 text-warm-400 hover:text-warm-600 hover:bg-warm-100 rounded-md transition-colors flex-shrink-0"
+            className="p-1 text-theme-faint hover:text-theme-text-tertiary hover:bg-theme-bg rounded-md transition-colors flex-shrink-0"
             title={expanded ? (t('harness.memory.collapse') || 'Collapse') : (t('harness.memory.expand') || 'Expand')}
           >
             {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
@@ -159,8 +159,8 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
       </div>
 
       {findOpen && (
-        <div className="flex items-center gap-2 px-2 py-1.5 border border-warm-200 rounded-lg bg-warm-50">
-          <Search size={14} className="text-warm-400 flex-shrink-0" />
+        <div className="flex items-center gap-2 px-2 py-1.5 border border-theme-border rounded-lg bg-theme-bg-secondary">
+          <Search size={14} className="text-theme-faint flex-shrink-0" />
           <input
             ref={findInputRef}
             type="text"
@@ -169,16 +169,16 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
             onKeyDown={handleFindKeyDown}
             placeholder={t('harness.find.placeholder')}
             spellCheck={false}
-            className="flex-1 min-w-0 text-xs bg-transparent text-warm-700 focus:outline-none"
+            className="flex-1 min-w-0 text-xs bg-transparent text-theme-text-secondary focus:outline-none"
           />
-          <span className="text-[11px] text-warm-400 tabular-nums flex-shrink-0">
+          <span className="text-[11px] text-theme-faint tabular-nums flex-shrink-0">
             {query ? `${matches.length ? safeIndex + 1 : 0}/${matches.length}` : ''}
           </span>
           <button
             type="button"
             onClick={() => step(-1)}
             disabled={!matches.length}
-            className="p-0.5 text-warm-400 hover:text-warm-600 disabled:opacity-40 rounded-md transition-colors"
+            className="p-0.5 text-theme-faint hover:text-theme-text-tertiary disabled:opacity-40 rounded-md transition-colors"
             title={t('harness.find.prev')}
           >
             <ChevronUp size={14} />
@@ -187,7 +187,7 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
             type="button"
             onClick={() => step(1)}
             disabled={!matches.length}
-            className="p-0.5 text-warm-400 hover:text-warm-600 disabled:opacity-40 rounded-md transition-colors"
+            className="p-0.5 text-theme-faint hover:text-theme-text-tertiary disabled:opacity-40 rounded-md transition-colors"
             title={t('harness.find.next')}
           >
             <ChevronDown size={14} />
@@ -195,7 +195,7 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
           <button
             type="button"
             onClick={closeFind}
-            className="p-0.5 text-warm-400 hover:text-warm-600 rounded-md transition-colors"
+            className="p-0.5 text-theme-faint hover:text-theme-text-tertiary rounded-md transition-colors"
             title={t('harness.find.close')}
           >
             <X size={14} />
@@ -210,7 +210,7 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
         placeholder={t('harness.memory.placeholder')}
         spellCheck={false}
         style={height !== null ? { height } : undefined}
-        className={`w-full px-3 py-2 text-xs font-mono leading-relaxed border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent resize-none ${
+        className={`w-full px-3 py-2 text-xs font-mono leading-relaxed border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent resize-none ${
           expanded ? 'h-[75vh]' : 'h-96'
         }`}
       />
@@ -224,7 +224,7 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
         className="group flex items-center justify-center h-3 -mt-2 cursor-ns-resize touch-none select-none"
         title={t('harness.memory.resize')}
       >
-        <div className="w-12 h-1 rounded-full bg-warm-200 group-hover:bg-warm-400 transition-colors" />
+        <div className="w-12 h-1 rounded-full bg-theme-bg-tertiary group-hover:bg-theme-faint transition-colors" />
       </div>
 
       <div className="flex items-center gap-3">
@@ -236,7 +236,7 @@ export default function MemoryEditor({ filePath, content, saving, onSave, onDirt
         >
           {saving ? t('harness.saving') : t('harness.save')}
         </Button>
-        {!dirty && <span className="text-xs text-warm-400">{t('harness.noChanges')}</span>}
+        {!dirty && <span className="text-xs text-theme-faint">{t('harness.noChanges')}</span>}
       </div>
     </div>
   );

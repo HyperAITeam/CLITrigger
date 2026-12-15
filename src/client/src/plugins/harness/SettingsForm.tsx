@@ -54,27 +54,27 @@ export default function SettingsForm({ cli, settings, saving, onSave }: Settings
   const sandboxOpts = SANDBOX_OPTIONS[cli];
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 p-4 border border-warm-200 rounded-xl">
-      <h4 className="text-sm font-semibold text-warm-700">{t('harness.section.settings')}</h4>
+    <form onSubmit={handleSubmit} className="space-y-3 p-4 border border-theme-border rounded-xl">
+      <h4 className="text-sm font-semibold text-theme-text-secondary">{t('harness.section.settings')}</h4>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div>
-          <label className="text-xs text-warm-500 block mb-1">{t('harness.field.model')}</label>
+          <label className="text-xs text-theme-muted block mb-1">{t('harness.field.model')}</label>
           <input
             type="text"
             value={model}
             onChange={(e) => setModel(e.target.value)}
             placeholder={t(`harness.field.modelPlaceholder.${cli}`)}
-            className="w-full px-3 py-1.5 text-xs border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent"
+            className="w-full px-3 py-1.5 text-xs border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent"
           />
         </div>
 
         <div>
-          <label className="text-xs text-warm-500 block mb-1">{t('harness.field.approvalMode')}</label>
+          <label className="text-xs text-theme-muted block mb-1">{t('harness.field.approvalMode')}</label>
           <select
             value={approvalMode}
             onChange={(e) => setApprovalMode(e.target.value)}
-            className="w-full px-3 py-1.5 text-xs border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent"
+            className="w-full px-3 py-1.5 text-xs border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent"
           >
             <option value="">{t('harness.field.unset')}</option>
             {APPROVAL_OPTIONS[cli].map((opt) => (
@@ -85,11 +85,11 @@ export default function SettingsForm({ cli, settings, saving, onSave }: Settings
 
         {sandboxOpts.length > 0 && (
           <div>
-            <label className="text-xs text-warm-500 block mb-1">{t('harness.field.sandbox')}</label>
+            <label className="text-xs text-theme-muted block mb-1">{t('harness.field.sandbox')}</label>
             <select
               value={sandbox}
               onChange={(e) => setSandbox(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent"
+              className="w-full px-3 py-1.5 text-xs border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent"
             >
               <option value="">{t('harness.field.unset')}</option>
               {sandboxOpts.map((opt) => (
@@ -104,7 +104,7 @@ export default function SettingsForm({ cli, settings, saving, onSave }: Settings
         <Button type="submit" variant="primary" size="sm" disabled={!dirty || saving}>
           {saving ? t('harness.saving') : t('harness.save')}
         </Button>
-        {!dirty && <span className="text-xs text-warm-400">{t('harness.noChanges')}</span>}
+        {!dirty && <span className="text-xs text-theme-faint">{t('harness.noChanges')}</span>}
       </div>
     </form>
   );

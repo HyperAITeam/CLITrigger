@@ -103,30 +103,30 @@ export default function McpServerForm({
     <Modal open={open} onClose={onCancel} size="lg">
       <form
         onSubmit={handleSubmit}
-        className="bg-warm-0 rounded-2xl shadow-elevated p-5 space-y-4"
+        className="bg-theme-card rounded-2xl shadow-elevated p-5 space-y-4"
       >
-        <h3 className="text-base font-semibold text-warm-700">
+        <h3 className="text-base font-semibold text-theme-text-secondary">
           {editing ? t('harness.mcp.editTitle') : t('harness.mcp.addTitle')}
         </h3>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs text-warm-500 block mb-1">{t('harness.mcp.alias')}</label>
+            <label className="text-xs text-theme-muted block mb-1">{t('harness.mcp.alias')}</label>
             <input
               type="text"
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
               disabled={editing}
               placeholder="memory"
-              className="w-full px-3 py-1.5 text-xs border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent disabled:opacity-50"
+              className="w-full px-3 py-1.5 text-xs border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent disabled:opacity-50"
             />
           </div>
           <div>
-            <label className="text-xs text-warm-500 block mb-1">{t('harness.mcp.transport')}</label>
+            <label className="text-xs text-theme-muted block mb-1">{t('harness.mcp.transport')}</label>
             <select
               value={transport}
               onChange={(e) => setTransport(e.target.value as McpTransport)}
-              className="w-full px-3 py-1.5 text-xs border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent"
+              className="w-full px-3 py-1.5 text-xs border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent"
             >
               <option value="stdio">stdio</option>
               <option value="http">http</option>
@@ -138,56 +138,56 @@ export default function McpServerForm({
         {transport === 'stdio' ? (
           <div className="space-y-3">
             <div>
-              <label className="text-xs text-warm-500 block mb-1">{t('harness.mcp.command')}</label>
+              <label className="text-xs text-theme-muted block mb-1">{t('harness.mcp.command')}</label>
               <input
                 type="text"
                 value={command}
                 onChange={(e) => setCommand(e.target.value)}
                 placeholder="npx"
-                className="w-full px-3 py-1.5 text-xs font-mono border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent"
+                className="w-full px-3 py-1.5 text-xs font-mono border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent"
               />
             </div>
             <div>
-              <label className="text-xs text-warm-500 block mb-1">{t('harness.mcp.args')}</label>
+              <label className="text-xs text-theme-muted block mb-1">{t('harness.mcp.args')}</label>
               <input
                 type="text"
                 value={argsText}
                 onChange={(e) => setArgsText(e.target.value)}
                 placeholder="-y @modelcontextprotocol/server-memory"
-                className="w-full px-3 py-1.5 text-xs font-mono border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent"
+                className="w-full px-3 py-1.5 text-xs font-mono border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent"
               />
             </div>
             <div>
-              <label className="text-xs text-warm-500 block mb-1">{t('harness.mcp.env')}</label>
+              <label className="text-xs text-theme-muted block mb-1">{t('harness.mcp.env')}</label>
               <textarea
                 value={envText}
                 onChange={(e) => setEnvText(e.target.value)}
                 placeholder={"API_KEY=...\nDEBUG=1"}
                 rows={3}
-                className="w-full px-3 py-1.5 text-xs font-mono border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent resize-y"
+                className="w-full px-3 py-1.5 text-xs font-mono border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent resize-y"
               />
             </div>
           </div>
         ) : (
           <div className="space-y-3">
             <div>
-              <label className="text-xs text-warm-500 block mb-1">{t('harness.mcp.url')}</label>
+              <label className="text-xs text-theme-muted block mb-1">{t('harness.mcp.url')}</label>
               <input
                 type="text"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://example.com/mcp"
-                className="w-full px-3 py-1.5 text-xs font-mono border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent"
+                className="w-full px-3 py-1.5 text-xs font-mono border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent"
               />
             </div>
             <div>
-              <label className="text-xs text-warm-500 block mb-1">{t('harness.mcp.headers')}</label>
+              <label className="text-xs text-theme-muted block mb-1">{t('harness.mcp.headers')}</label>
               <textarea
                 value={headersText}
                 onChange={(e) => setHeadersText(e.target.value)}
                 placeholder={"Authorization=Bearer ..."}
                 rows={3}
-                className="w-full px-3 py-1.5 text-xs font-mono border border-warm-200 rounded-lg bg-warm-50 text-warm-700 focus:ring-1 focus:ring-accent focus:border-accent resize-y"
+                className="w-full px-3 py-1.5 text-xs font-mono border border-theme-border rounded-lg bg-theme-bg-secondary text-theme-text-secondary focus:ring-1 focus:ring-accent focus:border-accent resize-y"
               />
             </div>
           </div>
@@ -195,7 +195,7 @@ export default function McpServerForm({
 
         {error && <p className="text-xs text-status-error">{error}</p>}
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-warm-150">
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-theme-border">
           <Button variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
             {t('harness.cancel')}
           </Button>
