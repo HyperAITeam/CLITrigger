@@ -4,6 +4,7 @@ import { Terminal, type ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { CanvasAddon } from '@xterm/addon-canvas';
 import { SearchAddon, type ISearchOptions } from '@xterm/addon-search';
+import { Unicode11Addon } from '@xterm/addon-unicode11';
 import '@xterm/xterm/css/xterm.css';
 import { CMD, CMD_FONT, DEFAULT_FONT_SIZE } from './terminal-theme';
 import { bumpSessionFontSize } from '../hooks/useSessionFontSize';
@@ -375,6 +376,9 @@ export default function SessionTerminal({
       allowProposedApi: true,
       macOptionIsMeta: true,
     });
+    term.loadAddon(new Unicode11Addon());
+    term.unicode.activeVersion = '11';
+
     // xterm.js core deliberately omits clipboard integration so the host can
     // decide. Without this branch:
     //   - Ctrl/Cmd+C with selection just sends SIGINT (^C) and never copies.
