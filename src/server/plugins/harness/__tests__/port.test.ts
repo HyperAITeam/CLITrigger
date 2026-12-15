@@ -4,6 +4,7 @@ import path from 'path';
 import os from 'os';
 import {
   buildPortedBlock,
+  importsAgents,
   mergePortedMemory,
   portHarness,
   syncMcpServers,
@@ -197,8 +198,8 @@ describe('syncMcpServers', () => {
 
     const preview = await syncMcpServers(dir, 'claude', ['codex', 'antigravity'], true);
     expect(preview).toEqual([
-      { cli: 'codex', added: ['docs'], updated: [] },
-      { cli: 'antigravity', added: ['docs'], updated: [] },
+      { cli: 'codex', added: ['docs'], updated: [], skipped: [] },
+      { cli: 'antigravity', added: ['docs'], updated: [], skipped: [] },
     ]);
     expect(await exists('.agents/mcp_config.json')).toBe(false);
 
@@ -223,5 +224,54 @@ describe('syncMcpServers', () => {
 
     const [again] = await syncMcpServers(dir, 'claude', ['codex'], true);
     expect(again.updated).toEqual([]);
+  });
+
+  it('does not copy ${VAR} references to CLIs that would take them literally', async () => {
+    await write('.mcp.json', JSON.stringify({ mcpServers: { api: { type: 'http', url: 'https://x/mcp', headers: { Authorization: 'Bearer ${API_TOKEN}' } } } }));
+    const results = await syncMcpServers(dir, 'claude', ['codex', 'antigravity'], false);
+    expect(results.map((result) => result.skipped)).toEqual([['api'], ['api']]);
+    expect(await exists('.codex/config.toml')).toBe(false);
+    expect(await exists('.agents/mcp_config.json')).toBe(false);
+  });
+});
+
+describe('importsAgents', () => {
+  it('finds the import anywhere in prose, not in code', () => {
+    expect(importsAgents('@AGENTS.md\n')).toBe(true);
+    expect(importsAgents('Shared rules: see @AGENTS.md for details.')).toBe(true);
+    expect(importsAgents('Read @./AGENTS.md')).toBe(true);
+    expect(importsAgents('Write `@AGENTS.md` in CLAUDE.md to share rules.')).toBe(false);
+    expect(importsAgents('```\n@AGENTS.md\n```')).toBe(false);
+    expect(importsAgents('mail me@AGENTS.md')).toBe(false);
+  });
+});
+
+describe('portHarness: skill folders', () => {
+  beforeEach(async () => {
+    await write('.claude/skills/deploy/SKILL.md', '---\nname: deploy\ndescription: Deploy\n---\nRun it');
+    await write('.claude/skills/deploy/scripts/run.sh', 'v1');
+    await write('.claude/skills/deploy/scripts/old.sh', 'old');
+    await portHarness(dir, 'claude', 'codex', false);
+  });
+
+  it('notices a change in a file other than SKILL.md and mirrors removals', async () => {
+    await write('.claude/skills/deploy/scripts/run.sh', 'v2');
+    await fs.rm(path.join(dir, '.claude/skills/deploy/scripts/old.sh'));
+
+    const plan = await portHarness(dir, 'claude', 'codex', false);
+    expect(plan.skills).toEqual([{ name: 'deploy', action: 'update' }]);
+    expect(await read('.agents/skills/deploy/scripts/run.sh')).toBe('v2');
+    expect(await exists('.agents/skills/deploy/scripts/old.sh')).toBe(false);
+    expect((await portHarness(dir, 'claude', 'codex', true)).skills).toEqual([{ name: 'deploy', action: 'same' }]);
+  });
+
+  it('flags an update that overwrites a more recent edit in the target', async () => {
+    const targetSkill = path.join(dir, '.agents/skills/deploy/SKILL.md');
+    await fs.writeFile(targetSkill, '---\nname: deploy\ndescription: Deploy\n---\nEdited on the Codex side');
+    const later = new Date(Date.now() + 60_000);
+    await fs.utimes(targetSkill, later, later);
+
+    const plan = await portHarness(dir, 'claude', 'codex', true);
+    expect(plan.skills).toEqual([{ name: 'deploy', action: 'update', targetNewer: true }]);
   });
 });

@@ -2,7 +2,7 @@ import os from 'os';
 import path from 'path';
 import { exists, readTextOrEmpty, safeJoin } from './io.js';
 import { adapters } from './adapters/index.js';
-import { IMPORT_AGENTS } from './port.js';
+import { importsAgents } from './port.js';
 
 // Static harness lint: no AI, just things that are cheap to prove wrong.
 
@@ -18,6 +18,10 @@ export interface HarnessIssue {
   file: string;
   detail: string;
   count?: number;
+  // memoryTooLarge: the numbers behind `detail`, for the UI to format and translate.
+  size?: number;
+  limit?: number;
+  unit?: 'chars' | 'bytes';
 }
 
 // Claude Code warns above 40k characters; Codex stops reading AGENTS.md at
@@ -90,13 +94,11 @@ export async function checkHarness(projectPath: string, home = os.homedir()): Pr
   const issues: HarnessIssue[] = [];
   const agentsPath = codex.filePaths.memory;
 
-  if (claude.memory.length > CLAUDE_MD_MAX_CHARS) {
-    issues.push({ code: 'memoryTooLarge', file: claude.filePaths.memory, detail: `${claude.memory.length} / ${CLAUDE_MD_MAX_CHARS} chars` });
-  }
-  const agentsBytes = Buffer.byteLength(codex.memory, 'utf8');
-  if (agentsBytes > AGENTS_MD_MAX_BYTES) {
-    issues.push({ code: 'memoryTooLarge', file: agentsPath, detail: `${agentsBytes} / ${AGENTS_MD_MAX_BYTES} bytes` });
-  }
+  const tooLarge = (file: string, size: number, limit: number, unit: 'chars' | 'bytes') => {
+    if (size > limit) issues.push({ code: 'memoryTooLarge', file, detail: `${size} / ${limit} ${unit}`, size, limit, unit });
+  };
+  tooLarge(claude.filePaths.memory, claude.memory.length, CLAUDE_MD_MAX_CHARS, 'chars');
+  tooLarge(agentsPath, Buffer.byteLength(codex.memory, 'utf8'), AGENTS_MD_MAX_BYTES, 'bytes');
 
   const memoryFiles = [
     { file: claude.filePaths.memory, text: claude.memory },
@@ -143,7 +145,7 @@ export async function checkHarness(projectPath: string, home = os.homedir()): Pr
     if (otherText) pushDuplicates(issues, file, text, other, otherText);
   }
   // CLAUDE.md importing AGENTS.md: anything in both is read twice by Claude.
-  if (IMPORT_AGENTS.test(claude.memory)) pushDuplicates(issues, claude.filePaths.memory, claude.memory, agentsPath, codex.memory);
+  if (importsAgents(claude.memory)) pushDuplicates(issues, claude.filePaths.memory, claude.memory, agentsPath, codex.memory);
 
   // Project files relative to the project, global ones under ~.
   const display = (file: string) => {

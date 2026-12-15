@@ -12,11 +12,11 @@ import {
   deepMerge,
   pruneUndefined,
 } from '../io.js';
-import { readSkills, writeSkill, toggleSkill, mergeMcpEntry } from '../shared.js';
+import { readSkills, writeSkill, toggleSkill, mergeMcpEntry, SKILL_FOLDERS } from '../shared.js';
 import type { HarnessAdapter, HarnessPlugin, HarnessSettings, HarnessSnapshot, McpServer } from '../types.js';
 
 // Antigravity scans .agents/skills (shared with Codex).
-const SKILLS_BASE = ['.agents', 'skills'];
+const SKILLS_BASE = SKILL_FOLDERS.antigravity;
 
 // Project hooks: { hookName: { enabled?: boolean, Event: [...] } }. Each named
 // hook has a native `enabled` flag, so nothing needs parking.

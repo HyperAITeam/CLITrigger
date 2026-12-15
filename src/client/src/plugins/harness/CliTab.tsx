@@ -155,8 +155,10 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
     try {
       const { results } = await harnessApi.syncMcp(projectId, cli, true);
       const changes = results.filter((result) => result.added.length > 0 || result.updated.length > 0);
+      const skipped = [...new Set(results.flatMap((result) => result.skipped))];
+      const skippedNote = skipped.length > 0 ? t('harness.mcp.syncSkipped').replace('{aliases}', () => skipped.join(', ')) : '';
       if (changes.length === 0) {
-        toast.info(t('harness.mcp.syncNone'));
+        toast.info([t('harness.mcp.syncNone'), skippedNote].filter(Boolean).join(' '));
         return;
       }
       const lines = changes.map((result) => {
@@ -168,7 +170,7 @@ export default function CliTab({ projectId, cli, snapshot, onChange, onReload }:
       });
       // Rewriting config.toml drops its comments; say so before touching Codex.
       const tomlNote = changes.some((result) => result.cli === 'codex') ? ['', t('harness.warning.tomlComments')] : [];
-      const message = [t('harness.mcp.syncConfirm'), '', ...lines, ...tomlNote].join('\n');
+      const message = [t('harness.mcp.syncConfirm'), '', ...lines, ...(skippedNote ? ['', skippedNote] : []), ...tomlNote].join('\n');
       if (!(await confirm({ message, confirmLabel: t('harness.mcp.sync') }))) return;
       await harnessApi.syncMcp(projectId, cli, false);
       await onReload();

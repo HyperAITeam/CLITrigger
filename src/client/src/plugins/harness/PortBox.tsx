@@ -21,9 +21,11 @@ interface PortBoxProps {
 function describePlan(plan: PortPlan, t: (key: string) => string): string[] {
   const lines: string[] = [];
   if (plan.memory !== 'same') lines.push(t(`harness.port.memory.${plan.memory}`));
-  const names = (action: 'add' | 'update') => plan.skills.filter((skill) => skill.action === action).map((skill) => skill.name);
+  const names = (action: 'add' | 'update', targetNewer = false) =>
+    plan.skills.filter((skill) => skill.action === action && !!skill.targetNewer === targetNewer).map((skill) => skill.name);
   if (names('add').length > 0) lines.push(`${t('harness.port.skillsAdded')}: ${names('add').join(', ')}`);
   if (names('update').length > 0) lines.push(`${t('harness.port.skillsUpdated')}: ${names('update').join(', ')}`);
+  if (names('update', true).length > 0) lines.push(`${t('harness.port.skillsOverwriteNewer')}: ${names('update', true).join(', ')}`);
   if (plan.hooks.length > 0) {
     lines.push(`${t('harness.port.hooksAdded')}: ${plan.hooks.map((hook) => `${hook.event} ${hook.count}`).join(', ')}`);
   }
@@ -80,7 +82,8 @@ export default function PortBox({ projectId, cli, snapshot, unsaved, onPorted, o
       '',
       ...lines.map((line) => `• ${line}`),
     ].join('\n');
-    if (!(await confirm({ message, confirmLabel: t('harness.port.apply'), danger: overwritten.length > 0 }))) return;
+    const overwritesNewer = plan.skills.some((skill) => skill.targetNewer);
+    if (!(await confirm({ message, confirmLabel: t('harness.port.apply'), danger: overwritten.length > 0 || overwritesNewer }))) return;
     setPorting(true);
     onError(null);
     try {

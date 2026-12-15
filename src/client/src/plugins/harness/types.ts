@@ -75,7 +75,7 @@ export interface PortPlan {
   changed: boolean;
   memory: 'ported' | 'imported' | 'merged' | 'unwrapped' | 'sharedSource' | 'brokenMarkers' | 'empty' | 'same';
   files: { path: string; content: string }[];
-  skills: { name: string; action: 'add' | 'update' | 'same' }[];
+  skills: { name: string; action: 'add' | 'update' | 'same'; targetNewer?: boolean }[];
   hooks: { event: string; count: number }[];
   skippedHooks: { event: string; reason: 'noEquivalent' | 'claudeEnv' | 'unsupported' }[];
 }
@@ -86,10 +86,14 @@ export interface HarnessIssue {
   file: string;
   detail: string;
   count?: number;
+  size?: number;
+  limit?: number;
+  unit?: 'chars' | 'bytes';
 }
 
 export interface McpSyncResult {
   cli: CliId;
   added: string[];
   updated: string[];
+  skipped: string[];
 }

@@ -1014,7 +1014,7 @@ function buildServer(baseUrl: string): McpServer {
   server.registerTool(
     'sync_harness_mcp',
     {
-      description: 'from CLI의 MCP 서버를 다른 CLI 설정에도 추가하거나 갱신합니다(지우지는 않음). to를 비우면 나머지 CLI 전부입니다. dry_run=true면 바뀔 목록만 반환합니다.',
+      description: 'from CLI의 MCP 서버를 다른 CLI 설정에도 추가하거나 갱신합니다(지우지는 않음). to를 비우면 나머지 CLI 전부입니다. ${VAR} 환경 변수 참조가 있는 서버는 Codex·Antigravity로 옮기지 않고 skipped에 넣습니다. dry_run=true면 바뀔 목록만 반환합니다.',
       inputSchema: z.object({ project_id: z.string(), from: cliId, to: z.array(cliId).optional(), dry_run: z.boolean().optional() }),
     },
     ({ project_id, from, to, dry_run }) =>

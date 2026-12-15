@@ -24,10 +24,16 @@ export default function HarnessCheck({ projectId, refreshKey }: HarnessCheckProp
   const [refining, setRefining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Sizes come as numbers so the unit can be translated.
+  const detail = (issue: HarnessIssue) =>
+    issue.size !== undefined && issue.limit !== undefined && issue.unit
+      ? `${issue.size.toLocaleString()} / ${issue.limit.toLocaleString()} ${t(`harness.check.unit.${issue.unit}`)}`
+      : issue.detail;
+
   // Function replacements: a path with "$&" or "$'" must not be read as a pattern.
   const describe = (issue: HarnessIssue) =>
     t(`harness.check.${issue.code}`)
-      .replace('{detail}', () => issue.detail)
+      .replace('{detail}', () => detail(issue))
       .replace('{count}', () => String(issue.count ?? ''));
 
   const runCheck = async (): Promise<HarnessIssue[]> => {

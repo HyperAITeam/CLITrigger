@@ -10,7 +10,7 @@ import {
   deepMerge,
   pruneUndefined,
 } from '../io.js';
-import { readSkills, writeSkill, toggleSkill, writeHooksBlock, toggleParkedHook, mergeMcpEntry } from '../shared.js';
+import { readSkills, writeSkill, toggleSkill, writeHooksBlock, toggleParkedHook, mergeMcpEntry, SKILL_FOLDERS } from '../shared.js';
 import type { HarnessAdapter, HarnessPlugin, HarnessSettings, HarnessSnapshot, McpServer } from '../types.js';
 
 interface ClaudeSettingsRaw {
@@ -68,7 +68,7 @@ function localMemoryPath(projectPath: string): string {
   return safeJoin(projectPath, 'CLAUDE.local.md');
 }
 
-const SKILLS_BASE = ['.claude', 'skills'];
+const SKILLS_BASE = SKILL_FOLDERS.claude;
 
 // Disabled hooks are parked here (same shape as the settings.json hooks
 // block). Kept outside settings.json so Claude never sees them and the

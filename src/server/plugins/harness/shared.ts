@@ -1,10 +1,15 @@
 import { promises as fs } from 'fs';
 import { safeJoin, exists, listSubdirectories, readJsonOrEmpty, readTextOrEmpty, atomicWriteJson, atomicWriteText } from './io.js';
-import type { HarnessSkill } from './types.js';
+import type { CliId, HarnessSkill } from './types.js';
 
 // Skills: <base>/<name>/SKILL.md. Claude uses .claude/skills; Codex and
 // Antigravity both read .agents/skills. A disabled skill is SKILL.md renamed to
 // SKILL.md.disabled — every CLI only discovers the exact filename.
+export const SKILL_FOLDERS: Record<CliId, string[]> = {
+  claude: ['.claude', 'skills'],
+  antigravity: ['.agents', 'skills'],
+  codex: ['.agents', 'skills'],
+};
 
 function skillPath(projectPath: string, base: string[], name: string): string {
   // safeJoin rejects names that escape the skills directory ("../" etc.).

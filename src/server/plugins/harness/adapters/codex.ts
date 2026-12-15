@@ -12,7 +12,7 @@ import {
   deepMerge,
   pruneUndefined,
 } from '../io.js';
-import { readSkills, writeSkill, toggleSkill, writeHooksBlock, toggleParkedHook, mergeMcpEntry } from '../shared.js';
+import { readSkills, writeSkill, toggleSkill, writeHooksBlock, toggleParkedHook, mergeMcpEntry, SKILL_FOLDERS } from '../shared.js';
 import type { HarnessAdapter, HarnessPlugin, HarnessSettings, HarnessSnapshot, McpServer } from '../types.js';
 
 interface CodexConfigRaw {
@@ -25,7 +25,7 @@ interface CodexConfigRaw {
 }
 
 // Codex scans .agents/skills (shared with Antigravity).
-const SKILLS_BASE = ['.agents', 'skills'];
+const SKILLS_BASE = SKILL_FOLDERS.codex;
 
 // User-level Codex dir; honors CODEX_HOME like Codex does.
 function codexHome(): string {
