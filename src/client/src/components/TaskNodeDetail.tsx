@@ -386,7 +386,7 @@ export default function TaskNodeDetail({
                 {onFix && (
                   <button
                     onClick={() => onFix(todo, errorLogs)}
-                    className="text-2xs font-medium text-status-warning hover:text-status-warning"
+                    className="text-2xs font-medium text-accent hover:underline"
                   >
                     {t('failure.fix')}
                   </button>
