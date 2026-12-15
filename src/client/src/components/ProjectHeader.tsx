@@ -614,7 +614,7 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
                 onClick={() => setSandboxMode('strict')}
                 className={`flex-1 px-4 py-3 rounded-lg border text-left transition-colors ${
                   sandboxMode === 'strict'
-                    ? 'bg-status-success/10 border-status-success text-status-success'
+                    ? 'bg-accent/10 border-accent text-accent'
                     : 'bg-warm-50 border-warm-200 text-warm-500 hover:border-warm-300'
                 }`}
               >
@@ -630,7 +630,7 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
                 }}
                 className={`flex-1 px-4 py-3 rounded-lg border text-left transition-colors ${
                   sandboxMode === 'permissive'
-                    ? 'bg-status-warning/10 border-status-warning text-status-warning'
+                    ? 'bg-accent/10 border-accent text-accent'
                     : 'bg-warm-50 border-warm-200 text-warm-500 hover:border-warm-300'
                 }`}
               >
@@ -653,7 +653,7 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
                   onClick={() => setUseWorktree(true)}
                   className={`flex-1 px-4 py-3 rounded-lg border text-left transition-colors ${
                     useWorktree
-                      ? 'bg-status-success/10 border-status-success text-status-success'
+                      ? 'bg-accent/10 border-accent text-accent'
                       : 'bg-warm-50 border-warm-200 text-warm-500 hover:border-warm-300'
                   }`}
                 >
@@ -665,7 +665,7 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
                   onClick={() => setUseWorktree(false)}
                   className={`flex-1 px-4 py-3 rounded-lg border text-left transition-colors ${
                     !useWorktree
-                      ? 'bg-status-warning/10 border-status-warning text-status-warning'
+                      ? 'bg-accent/10 border-accent text-accent'
                       : 'bg-warm-50 border-warm-200 text-warm-500 hover:border-warm-300'
                   }`}
                 >
@@ -814,7 +814,7 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
                   onClick={() => setSessionSandboxMode('strict')}
                   className={`flex-1 px-4 py-3 rounded-lg border text-left transition-colors ${
                     sessionSandboxMode === 'strict'
-                      ? 'bg-status-success/10 border-status-success text-status-success'
+                      ? 'bg-accent/10 border-accent text-accent'
                       : 'bg-warm-50 border-warm-200 text-warm-500 hover:border-warm-300'
                   }`}
                 >
@@ -830,7 +830,7 @@ export default function ProjectHeader({ project, todos, sessions, onProjectUpdat
                   }}
                   className={`flex-1 px-4 py-3 rounded-lg border text-left transition-colors ${
                     sessionSandboxMode === 'permissive'
-                      ? 'bg-status-warning/10 border-status-warning text-status-warning'
+                      ? 'bg-accent/10 border-accent text-accent'
                       : 'bg-warm-50 border-warm-200 text-warm-500 hover:border-warm-300'
                   }`}
                 >
