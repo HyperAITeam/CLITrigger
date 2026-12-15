@@ -202,24 +202,9 @@
     color: var(--color-accent);
     border: 1px solid var(--color-border);
     @apply inline-flex items-center justify-center gap-2 font-semibold
-           px-6 py-2.5 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 relative overflow-hidden
+           px-6 py-2.5 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200
            disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:transform-none
            active:scale-[0.97];
-  }
-  .btn-primary::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle, rgba(255,255,255,0.25) 0%, transparent 70%);
-    transform: scale(0);
-    opacity: 0;
-    transition: transform 0.4s ease, opacity 0.4s ease;
-    pointer-events: none;
-  }
-  .btn-primary:active:not(:disabled)::after {
-    transform: scale(2);
-    opacity: 1;
-    transition: 0s;
   }
   .btn-primary:hover:not(:disabled) {
     border-color: var(--color-accent);
