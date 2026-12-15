@@ -376,13 +376,12 @@ export default function SessionList({
             const isEditing = editingId === session.id;
             const winState = windowStates[session.id] ?? 'closed';
             const isPopped = winState === 'popped';
-            // Joined block: inner seams lose their rounding and the gap, and
-            // the hover lift is disabled so members don't split apart.
+            // Joined block: inner seams lose their rounding and the gap.
             const joinClass = {
               single: '',
-              first: 'rounded-b-none hover:!translate-y-0',
-              middle: '!mt-0 rounded-none border-t-0 hover:!translate-y-0',
-              last: '!mt-0 rounded-t-none border-t-0 hover:!translate-y-0',
+              first: 'rounded-b-none',
+              middle: '!mt-0 rounded-none border-t-0',
+              last: '!mt-0 rounded-t-none border-t-0',
             }[position];
             const blockIndex = blockIndexById.get(session.id) ?? 0;
             // Drop marker as the card's own shadow: no layout shift (which

@@ -160,26 +160,7 @@
     @apply rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 overflow-hidden;
   }
 
-  /* Accent top line on hover */
-  .card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent 10%, rgba(0, 113, 227, 0.15) 50%, transparent 90%);
-    z-index: 1;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-
-  .card:hover::before {
-    opacity: 1;
-  }
-
-  /* Card surface without the interactive hover lift/accent line — for layout
+  /* Card surface without the hover border change — for layout
      panes and toolbars that merely need the card background. */
   .card-static {
     background-color: var(--color-bg-card);
@@ -197,14 +178,9 @@
     border-color: color-mix(in srgb, var(--tag-color) 70%, transparent);
   }
 
-  [data-theme="dark"] .card::before {
-    background: linear-gradient(90deg, transparent 10%, rgba(75, 141, 255, 0.2) 50%, transparent 90%);
-  }
-
+  /* Hover only firms up the border: no lift, glow or shadow change. */
   .card:hover {
     border-color: var(--color-border-strong);
-    box-shadow: var(--shadow-card), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
-    transform: translateY(-2px);
   }
 
   /* Base outlined button — gives bare `.btn` (e.g. `btn btn-sm`) the same subtle
@@ -337,7 +313,6 @@
     border-color: var(--color-accent);
     box-shadow: 0 0 0 3px var(--color-selection-bg), 0 0 12px -2px rgba(0, 113, 227, 0.1), inset 0 1px 2px rgba(0, 0, 0, 0.02);
     --tw-ring-color: transparent;
-    transform: translateY(-1px);
   }
   [data-theme="dark"] .input-field:focus {
     box-shadow: 0 0 0 3px var(--color-selection-bg), 0 0 12px -2px rgba(75, 141, 255, 0.15), inset 0 1px 2px rgba(0, 0, 0, 0.1);

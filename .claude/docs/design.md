@@ -8,7 +8,7 @@ CLITrigger is a **developer-focused task automation dashboard** built on an Appl
 - Surface-color change (light ↔ dark tile) creates hierarchy — not shadows or borders.
 - Consistent `rounded-xl` (12px) for cards and inputs; `rounded-full` pill for primary CTAs and badges.
 - Pretendard Variable (self-hosted, OFL) for UI text — one face covers Korean and Latin; system monospace stack for code, terminal output, and the brand mark.
-- Micro-interactions on every interactive element: 150–200ms, individual transition properties only (never `transition: all`), 2px lift on hover, scale(0.97) on press.
+- Micro-interactions on every interactive element: 150–200ms, individual transition properties only (never `transition: all`), 2px lift on hover for buttons, scale(0.97) on press. Cards and inputs stay still: card hover only firms up the border, input focus shows the ring.
 
 ---
 
@@ -115,7 +115,7 @@ Base unit: 4px. All structural spacing snaps to multiples of 4.
 | Flat | No shadow, no border | Page backgrounds, sidebar, tab bars |
 | Soft border | `border border-[{colors.border-muted}]` | Panel wrappers, dividers |
 | Card | `shadow-soft` + `inset 0 1px 0 0 rgba(255,255,255,0.06)` | Todo cards, project cards, stat tiles |
-| Elevated | `shadow-card` | Modals, dropdowns, hover-lifted cards |
+| Elevated | `shadow-card` | Modals, dropdowns |
 | Floating | `shadow-elevated` + backdrop-blur | Tooltips, popovers, command palette |
 | Accent glow | `shadow-accent` (blue-tinted) | Focused inputs, primary CTA hover |
 
@@ -125,7 +125,7 @@ Base unit: 4px. All structural spacing snaps to multiples of 4.
 - `shadow-elevated`: `0 8px 16px -4px rgba(0,0,0,0.08), 0 24px 48px -8px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.04)`
 - `shadow-accent`: `0 8px 20px -4px rgba(0,113,227,0.2), 0 4px 12px -2px rgba(0,113,227,0.1)`
 
-**Philosophy**: Cards have shadow; buttons do not. Hierarchy comes from surface-color and shadow tier, never from decorative borders or gradients. The hover accent top-line (`2px gradient from {colors.primary}`) is the one exception — it's an interaction cue, not decoration.
+**Philosophy**: Cards have shadow; buttons do not. Hierarchy comes from surface-color and shadow tier, never from decorative borders or gradients.
 
 ---
 
@@ -154,7 +154,7 @@ Base unit: 4px. All structural spacing snaps to multiples of 4.
 Background `{colors.surface-2}`. Width 240px fixed. Sections separated by 1px muted dividers. Nav items: `rounded-xl`, `py-1.5 px-3`, hover background `{colors.hover}`. Active item: 3px left accent bar in `{colors.primary}` + background `{colors.active}`. Project list rows have hover-revealed `X` delete button. Inline `+` create button at section header. Review Queue link shows 24h pending-count badge in `{colors.pink}`.
 
 ### Project Card (`{component.project-card}`)
-Background `{colors.card}`, `rounded-xl`, `shadow-soft`, `border border-[{colors.border-muted}]`. On hover: accent top-line appears (2px gradient from `{colors.primary}`), shadow upgrades to `shadow-card`, lifts `translateY(-2px)`. Invalid-path projects show a `{colors.error}` "경로 없음" badge with dimmed opacity.
+Background `{colors.card}`, `rounded-xl`, `shadow-soft`, `border border-[{colors.border-muted}]`. On hover: the border firms up to `{colors.border-strong}` — no lift, glow or shadow change. Invalid-path projects show a `{colors.error}` "경로 없음" badge with dimmed opacity.
 
 ### Todo Item (`{component.todo-item}`)
 Background `{colors.card}`, `rounded-xl`, `shadow-soft`. Status dot left-aligned. Title in `{typography.body}`. Metadata row (cost, tokens, time) in `{typography.caption}` + `{colors.ink-3}`. Drag handle visible on hover. Stack mode: absolute positioning, 6px peek, front card on top.
@@ -182,7 +182,7 @@ All buttons: `transform: scale(0.97)` on active press.
 - Purple: `{colors.merged}` tint
 
 ### Input Field (`{component.input-field}`)
-Background `{colors.surface-3}`, border `{colors.border-strong}`, `rounded-xl`, `px-4 py-3`, `text-sm`. Focus: border becomes `{colors.primary}`, `shadow-accent` glow appears, lifts 1px.
+Background `{colors.surface-3}`, border `{colors.border-strong}`, `rounded-xl`, `px-4 py-3`, `text-sm`. Focus: border becomes `{colors.primary}`, `shadow-accent` glow appears.
 
 ### Status Dot (`{component.status-dot}`)
 8×8px circle. Colors: running=`{colors.running}` with `animate-pulse`, completed=`{colors.success}`, failed=`{colors.error}`, pending=`{colors.ink-muted}`. Running state pulses via `pulse-soft` animation.
@@ -198,7 +198,7 @@ Horizontal strip, `border-b border-[{colors.border-muted}]`. Tab items: `px-4 py
 `p-4 rounded-xl border border-[{colors.border}]`. No shadow by default. Used for sub-sections within a larger card.
 
 ### Static Card (`.card-static`)
-The `.card` surface without the interactive hover lift / accent top-line. Use for layout panes, toolbars, and banners that merely need the card background — `.card` is for content cards the user can point at.
+The `.card` surface without the hover border change. Use for layout panes, toolbars, and banners that merely need the card background — `.card` is for content cards the user can point at.
 
 ### Modal (`{component.modal}`)
 Always the shared `Modal.tsx` shell (portal, backdrop `bg-black/50 backdrop-blur-sm`, ESC/backdrop close, `z-modal` 100, size `sm`–`2xl`). Interior standard: `bg-theme-card border border-theme-border rounded-2xl shadow-elevated`. Never re-implement a `fixed inset-0` overlay for a dialog; the only exceptions are non-dialog overlays (image lightbox, drag layers).
@@ -224,12 +224,14 @@ Inline text or label in `{colors.pink}` (`#FF2D55` light / `#FF375F` dark). Used
 - Run body copy at 15px (`{typography.body}`), labels at 11–13px (`{typography.label}`, `{typography.caption}`).
 - Render ALL floating elements (tooltips, dropdowns, popovers, context menus) via `createPortal` into `document.body` with `position: fixed` + viewport clamping. See CLAUDE.md UI Guidelines for the full checklist.
 - Use `transform: scale(0.97)` as the press/active state on all buttons.
-- Lift cards 2px (`translateY(-2px)`) on hover and upgrade shadow tier.
+- Keep cards and inputs still: card hover firms up the border, input focus shows the ring. Motion is for buttons.
+- Draw action icons (start, stop, pause, save) in `{colors.ink-muted}` with a `{colors.primary}` hover; destructive ones (stop, delete, cleanup) turn `{colors.error}` on hover only.
 
 ### Don't
 - Don't add a third brand color. The system is blue (action) + pink (point/expressive). Amber and status colors are functional-only.
 - Don't use pink on buttons, links, or any clickable element — pink is meaning, not interaction.
-- Don't add decorative gradients as backgrounds. The hover accent top-line on cards is the only gradient in the system.
+- Don't add decorative gradients — not as backgrounds, not as hover lines.
+- Don't color an action by what it does (green start, orange stop) or mark a card's state with a thick colored side stripe. Status colors are for status; selection and editing use `{colors.primary}` or edit in place.
 - Don't add shadows to buttons — elevation is for containers (cards, modals, panels), not controls.
 - Don't use `position: absolute` for floating elements inside the component tree — overflow/transform ancestors will clip them.
 - Don't use monospace (JetBrains Mono) for UI labels, navigation, or body copy.

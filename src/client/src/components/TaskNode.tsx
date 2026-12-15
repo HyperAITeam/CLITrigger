@@ -56,7 +56,7 @@ function TaskNodeComponent({ data }: NodeProps) {
 
   return (
     <div
-      className={`bg-theme-card rounded-xl shadow-card min-w-[240px] max-w-[280px] overflow-hidden transition-all duration-300 ${ringClassMap[todo.status]} ${selected ? 'ring-2 ring-accent shadow-elevated -translate-y-1' : 'hover:shadow-elevated hover:-translate-y-0.5'}`}
+      className={`bg-theme-card rounded-xl shadow-card min-w-[240px] max-w-[280px] overflow-hidden transition-all duration-300 ${ringClassMap[todo.status]} ${selected ? 'ring-2 ring-accent' : ''}`}
       style={{ 
         borderLeft: `4px solid ${borderColor}`,
         position: 'relative'
