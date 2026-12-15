@@ -313,6 +313,15 @@
     color: var(--color-text-tertiary);
   }
 
+  /* Uppercase labels get wide tracking for Latin text. Hangul has no case, so
+     in Korean the tracking only pulls the syllables apart ("터 미 널"). <html
+     lang> follows the UI language (I18nProvider). ponytail: Latin words inside
+     a Korean label (MCP, CLI) lose their tracking too. */
+  :lang(ko) .uppercase,
+  :lang(ko) .section-label {
+    letter-spacing: normal;
+  }
+
   /* Panel container for settings sections */
   .panel {
     @apply p-4 rounded-xl;

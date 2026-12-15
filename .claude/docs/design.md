@@ -78,7 +78,7 @@ In code these tokens surface as Tailwind classes. **Prefer the explicit `theme-*
 | `{typography.terminal}` | 13px | 400 | 1.5 | 0 | Full terminal/log viewer blocks (JetBrains Mono) |
 
 ### Principles
-- **Section labels** (`{typography.label}`, `{typography.micro}`) are always `uppercase` + `tracking-wider`. They orient the reader without competing with content.
+- **Section labels** (`{typography.label}`, `{typography.micro}`) are always `uppercase` + `tracking-wider`. They orient the reader without competing with content. In Korean the tracking drops out (`:lang(ko)` rule in `index.css`): Hangul has no case, and spacing only pulls the syllables apart.
 - **Weight 500** is used sparingly for inline emphasis. Body text is 400; strong inline is 500; headings are 600/700.
 - **Monospace is purposeful** — reserved for code, diffs, log output, and the brand mark. Never use it for UI labels or body copy.
 

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useEffect, type ReactNode } from 'react';
 import { getPluginTranslations } from './plugins/registry';
 
 export type Lang = 'en' | 'ko';
@@ -3069,6 +3069,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
+
+  // Screen readers, hyphenation and the :lang(ko) label rule in index.css read it.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const pluginT = useMemo(() => getPluginTranslations(), []);
 
