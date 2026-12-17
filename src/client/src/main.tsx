@@ -31,6 +31,19 @@ zoomApi?.onTerminalZoom?.((dir) => {
   if (!document.querySelector('[data-term-container]:hover')) zoomApi.zoomPage?.(dir);
 });
 
+// Drags (floating terminals, splitters, tab tear-out) run on window-level
+// mousemove/mouseup. An iframe under the cursor (HTML/PDF preview) swallows
+// them, so the drag freezes or jumps. While a press that began in the app is
+// held, iframes are click-through (index.css). Presses inside an iframe never
+// reach this window, so iframes stay clickable. dragend: native drag-and-drop
+// ends without a mouseup.
+const rootElement = document.documentElement;
+const releaseHostPress = () => { delete rootElement.dataset.hostPressing; };
+window.addEventListener('mousedown', () => { rootElement.dataset.hostPressing = ''; }, true);
+window.addEventListener('mouseup', releaseHostPress, true);
+window.addEventListener('dragend', releaseHostPress, true);
+window.addEventListener('blur', releaseHostPress);
+
 function GlobalToasts() {
   const { toasts, error, dismiss } = useToast();
   const { t } = useI18n();

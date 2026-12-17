@@ -573,3 +573,9 @@
 .lucide {
   stroke-width: 1.5;
 }
+
+/* Set by main.tsx while a press that began in the app is held. !important
+   beats the HTML preview's inline pointer-events. */
+html[data-host-pressing] iframe {
+  pointer-events: none !important;
+}
